@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { simulateDebtAmortization } from "../src/domain/advanced-operations.js";
+import { simulateDebtAmortization } from "../src/domain/operations/advanced-operations.js";
 
 const debts = () => [
   { id:"high-rate", name:"Juros altos", balanceCents:100000, annualInterestPercent:36, minimumPaymentCents:10000 },
