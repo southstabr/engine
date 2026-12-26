@@ -54,6 +54,16 @@ test("domain modules do not depend on presentation or infrastructure modules", a
   }
 });
 
+test("domain root does not contain compatibility re-export facades", async () => {
+  const files = await collectJavaScript(path.join(sourceRoot, "domain"));
+  const root = path.join(sourceRoot, "domain");
+  for (const file of files.filter(file => path.dirname(file) === root)) {
+    const source = await readFile(file, "utf8");
+    assert.equal(/^\\s*export\\s+\\*\\s+from\\s+["']\\.\\//m.test(source), false,
+      file + " must not be a compatibility facade; import its canonical domain module directly");
+  }
+});
+
 test("source import graph contains no circular module dependencies", async () => {
   const files = await collectJavaScript(sourceRoot);
   const known = new Set(files.map(file => path.resolve(file)));
