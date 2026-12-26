@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 
 const stylesheet = "src/bank-shell.css";
 const css = await readFile(stylesheet, "utf8");
-const importantCount = (css.match(/!important\\b/g) || []).length;
-const rootTokenBlocks = (css.match(/:root\\b/g) || []).length;
+const importantCount = (css.match(/!important/g) || []).length;
+const rootTokenBlocks = (css.match(/:root/g) || []).length;
 const legacyNavigationSelectors = [".module-drawer", ".module-nav", ".sidebar", ".side-nav"];
 const legacyMatches = legacyNavigationSelectors.filter(selector => css.includes(selector));
 
