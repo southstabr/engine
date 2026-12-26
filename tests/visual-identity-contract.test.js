@@ -35,7 +35,8 @@ test("the twenty-four financial tools have unique IDs and are grouped", () => {
   for (const id of ["transfers", "household", "groceries", "currency-intelligence"]) {
     assert.ok(MODULES.some(module => module.id === id));
   }
-  assert.match(views, /Twenty ways to stay organised|Tools for every part of your financial life/);
+  assert.match(views, /All financial areas/);
+  assert.doesNotMatch(views, /Twenty ways to stay organised|Tools for every part of your financial life|One action per tile|Small details, fewer surprises/);
 });
 
 test("the app stores local profile data and keeps external market data in its dedicated provider module", async () => {
@@ -57,6 +58,8 @@ test("the home launcher uses compact tiles rather than descriptive list cards", 
   assert.match(shell, /\.workspace-list \{ grid-template-columns:repeat\(4/);
   assert.match(shell, /\.workspace-link strong/);
   assert.match(shell, /@media \(max-width: 600px\)/);
+  assert.match(shell, /\.balance-panel \{[\s\S]*?background: #203b30/);
+  assert.doesNotMatch(shell, /\.balance-panel \{[^}]*linear-gradient|\.balance-panel::after \{[^}]*border-radius: 50%/);
 });
 
 test("the visual system has distinct household, grocery and FX layouts", () => {
