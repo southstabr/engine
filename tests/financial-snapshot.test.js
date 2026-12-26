@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFinancialSnapshot } from "../src/domain/financial-snapshot.js";
+import { buildFinancialSnapshot } from "../src/domain/analytics/financial-snapshot.js";
 
 const state = {
   accounts: [{ id: "bank", openingBalanceCents: 100000 }, { id: "reserve", openingBalanceCents: 0 }],
