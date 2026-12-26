@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAccount } from "../src/domain/accounts.js";
-import { createIncomeSource, createIncomeOccurrence, pendingIncomeTotal } from "../src/domain/income.js";
-import { createCommitment, deferCommitment } from "../src/domain/commitments.js";
+import { createAccount } from "../src/domain/core/accounts.js";
+import { createIncomeSource, createIncomeOccurrence, pendingIncomeTotal } from "../src/domain/planning/income.js";
+import { createCommitment, deferCommitment } from "../src/domain/planning/commitments.js";
 import { recordIncomeOccurrence, confirmIncomeOccurrence, recordCommitment, payCommitment } from "../src/application/commands/financial-commands.js";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { loadState, saveState, restoreBackup, readRecoveryBackup, diagnoseState, exportBackup, validateState, setActiveFinancialCurrency } from "../src/infrastructure/storage.js";
 
 const memoryStorage = () => {
