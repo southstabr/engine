@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { addCreditCard, payCreditCard, addGoal, contributeToGoal, addRecurrence, generateRecurringTransaction, addAsset, addShoppingList, purchaseShoppingItem, addProtectionPlan, addProject, addBudget, withdrawFromGoal, purchaseOnCreditCard, recordProjectExpense, budgetUsage, projectUsage, acquireAsset, recordSubscriptionPayment } from "../src/application/advanced-commands.js";
-import { cardAvailableLimit, goalProgress, assessProtection, cardStatement, updateAssetValuation } from "../src/domain/advanced-finance.js";
+import { cardAvailableLimit, goalProgress, assessProtection, cardStatement, updateAssetValuation } from "../src/domain/credit/advanced-finance.js";
 import { validateState, diagnoseState, parseImport, restoreBackup } from "../src/infrastructure/storage.js";
-import { previewLegacyImport } from "../src/domain/legacy-import.js";
+import { previewLegacyImport } from "../src/domain/migration/legacy-import.js";
 
 test("credit purchase liability and card bill payment share ledger without double-counting expense",()=>{
  let s=createEmptyState(); const card=addCreditCard(s,{name:"Principal",limitCents:200000,closingDay:20,dueDay:5});
