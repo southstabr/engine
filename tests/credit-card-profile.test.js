@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCreditCard, cardAvailableLimit, cardStatement } from "../src/domain/advanced-finance.js";
+import { createCreditCard, cardAvailableLimit, cardStatement } from "../src/domain/credit/advanced-finance.js";
 
 test("credit card profile preserves issuer, purpose and primary-card metadata", () => {
   const card = createCreditCard({
