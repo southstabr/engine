@@ -59,7 +59,7 @@ test("domain root does not contain compatibility re-export facades", async () =>
   const root = path.join(sourceRoot, "domain");
   for (const file of files.filter(file => path.dirname(file) === root)) {
     const source = await readFile(file, "utf8");
-    assert.equal(/^\\s*export\\s+\\*\\s+from\\s+["']\\.\\//m.test(source), false,
+    assert.equal(source.trimStart().startsWith("export * from "), false,
       file + " must not be a compatibility facade; import its canonical domain module directly");
   }
 });
