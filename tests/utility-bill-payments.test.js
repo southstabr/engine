@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { addCreditCard, recordUtilityBillPayment } from "../src/application/advanced-commands.js";
 
 function stateWithBill() {
