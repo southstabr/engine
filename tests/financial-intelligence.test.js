@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { buildFinancialIntelligence } from "../src/domain/analytics/financial-intelligence.js";
 
 test("financial intelligence reconciles the ledger, card debt, budgets, reserves, and forecast", () => {
