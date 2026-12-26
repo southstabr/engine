@@ -55,6 +55,12 @@ Exchange rates are informational estimates only. Actual bank, cash, card, remitt
 
 Financial profile records are stored separately in this browser's local storage. Export a profile backup regularly. Local storage is not a substitute for an external backup and does not sync household members across devices.
 
+## Architecture and runtime
+
+The production entrypoint is `index.html`, which checks HUB membership and then loads `src/moneta/app.js`. The runtime and data-migration boundaries are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The alternate modular finance tree is not yet connected to the published entrypoint; do not extend both application trees or replace the live entrypoint until the current BRL/CAD profile records have a tested, reversible migration path.
+
+All current development and publication use the `main` branch.
+
 ## Run locally
 
 Serve the repository over HTTP:
