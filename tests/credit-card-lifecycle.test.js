@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { addCreditCard, setCreditCardActive } from "../src/application/advanced-commands.js";
 
 test("registering a primary card demotes the previous primary card", () => {
