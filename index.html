@@ -10,7 +10,7 @@
   <title>MONETA · Personal finance</title>
   <link rel="stylesheet" href="./src/bank-shell.css?v=manual-finance-v2">
   <link rel="stylesheet" href="https://southstabr.github.io/assets/css/global-compatibility.css?v=20261226">
-  <script type="module" src="https://southstabr.github.io/assets/js/global-compatibility.js?v=southstar-i18n-v2"></script>
+  <script type="module" src="https://southstabr.github.io/assets/js/global-compatibility.js?v=southstar-i18n-v3"></script>
 </head>
 <body>
   <div id="app"></div>
@@ -18,7 +18,6 @@
     import { requireHubMembership } from "./src/hub-access.js";
     try {
       await window.SouthstarLanguage?.ready;
-      window.SouthstarLanguage?.setProduct("moneta");
       await requireHubMembership();
       await import("./src/moneta/app.js");
     } catch (error) {
