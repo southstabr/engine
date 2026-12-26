@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTransaction, calculateBalances, summarize, isISODate, currentLocalISODate } from "../src/domain/ledger.js";
-import { toCents, formatMoney } from "../src/domain/money.js";
+import { createTransaction, calculateBalances, summarize, isISODate, currentLocalISODate } from "../src/domain/core/ledger.js";
+import { toCents, formatMoney } from "../src/domain/core/money.js";
 
 const accounts = [{id:"a",openingBalanceCents:10000},{id:"b",openingBalanceCents:0}];
 
