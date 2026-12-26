@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { addCreditCard, addTransaction, payCreditCard, recordUtilityBillPayment } from "../src/application/advanced-commands.js";
 import {
   getCardCycleStatements, applyCardFinanceCharges, rolloverOverdueUtilityBills,
   recordMeterReading, reconcileUtilityBillToMeter, receiveInventoryBatch,
   consumeInventoryFEFO, inventoryExpiryReport, reverseTransactionWithAudit,
   editTransactionWithAudit, analyseSeasonalSpending
-} from "../src/domain/reconciliation.js";
+} from "../src/domain/operations/reconciliation.js";
 
 function cardState(options={}) {
   let state=addCreditCard(createEmptyState(),{
