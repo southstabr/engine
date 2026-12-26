@@ -4,8 +4,8 @@ import postcss from "postcss";
 
 const ROOT = process.cwd();
 const SOURCE_ROOT = path.join(ROOT, "src");
-const ENTRY = path.join(SOURCE_ROOT, "styles.css");
-const OUTPUT = path.join(ROOT, "SPANTIAL_IMPORTANT_INVENTORY.csv");
+const ENTRY = path.join(SOURCE_ROOT, "bank-shell.css");
+const OUTPUT = path.join(ROOT, "docs", "CSS_IMPORTANT_INVENTORY.csv");
 const fields = [
   "occurrence", "file", "line", "selector", "at_rule_context", "declaration",
   "stylesheet_order", "same_selector_property_context_count",
@@ -57,8 +57,8 @@ const declaredOrder = [...entrySource.matchAll(/@import\s+url\(["']([^"']+)["']\
   .map(match => path.posix.normalize(path.posix.join("src", match[1].replace(/^\.\//, ""))));
 const orderedPaths = [
   ...declaredOrder,
-  ...relativeFiles.filter(file => file !== "src/styles.css" && !declaredOrder.includes(file)).sort(),
-  "src/styles.css"
+  ...relativeFiles.filter(file => file !== "src/bank-shell.css" && !declaredOrder.includes(file)).sort(),
+  "src/bank-shell.css"
 ];
 const order = new Map(orderedPaths.map((file, index) => [file, index + 1]));
 const declarations = [];
