@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createEmptyState } from "../src/domain/financial-state.js";
+import { createEmptyState } from "../src/domain/core/financial-state.js";
 import { addCreditCard, addRecurrence } from "../src/application/advanced-commands.js";
-import { listDueRecurrenceDates, generateAllDueRecurrences, createInstallmentPlan, recordStockMovement, stockPosition, forecastCashFlow } from "../src/domain/advanced-operations.js";
-import { cardCycleForDate, cardStatementForDate, cardAvailableLimit } from "../src/domain/advanced-finance.js";
+import { listDueRecurrenceDates, generateAllDueRecurrences, createInstallmentPlan, recordStockMovement, stockPosition, forecastCashFlow } from "../src/domain/operations/advanced-operations.js";
+import { cardCycleForDate, cardStatementForDate, cardAvailableLimit } from "../src/domain/credit/advanced-finance.js";
 
 test("monthly recurrence generation catches every missed period without month-end drift", () => {
   let state = addRecurrence(createEmptyState(), { id:"rent",name:"Aluguel",amountCents:90000,accountId:"cash",startDate:"2026-01-31",frequency:"monthly" });
