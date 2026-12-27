@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("MONETA opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle(/MONETA/);
-  await expect(page.getByRole("heading", { name: /Your finances,/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
   await expect(page.locator(".main-balance")).toHaveCount(0);
   await expect(page.locator(".balance-panel > strong")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
@@ -85,7 +85,7 @@ test("a second currency profile has its own ledger and can be switched", async (
   await form.locator('[name="name"]').fill("Canada household");
   await form.getByRole("button", { name: /Create profile/ }).click();
   await expect(page.locator(".profile-chip")).toContainText("CAD");
-  await expect(page.getByRole("heading", { name: /Your finances,/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
   await page.getByRole("button", { name: "Profiles", exact: true }).click();
   await expect(page.locator(".profile-card")).toHaveCount(2);
   await page.getByRole("button", { name: /Switch to profile/ }).click();
