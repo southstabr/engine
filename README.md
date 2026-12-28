@@ -12,7 +12,7 @@ Finance is not a bank and does not connect to financial institutions, collect ba
 - Currency switching never converts or merges balances.
 - Each profile can list up to seven household members, including its owner.
 
-**Current sharing boundary:** household members are local identities used for attributing spending and responsibilities within the same browser profile. Separate sign-ins, invitations and cross-device synchronisation are not yet connected to the SOUTHSTAR HUB membership service.
+**Current sharing boundary:** household members are local labels used to attribute spending and responsibilities inside one Finance account. They are not separate login identities and do not grant access. The signed-in account owns the Finance profile; encrypted records are synchronised through the SOUTHSTAR HUB to Cloudflare D1 and can be loaded on another device after signing in to the same account. Cross-account sharing and invitations are not enabled.
 
 ## Household and grocery intelligence
 
