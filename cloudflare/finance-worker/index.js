@@ -406,13 +406,15 @@ async function route(request,env) {
         "SELECT version FROM finance_schema_migrations ORDER BY version DESC LIMIT 1"
       ).first();
       await encryptionKey(env);
-      if (missing.length || migration?.version !== "2026_12_28_002") {
+      const tokenVerification=typeof env.AUTH_TOKEN_SECRET==="string"&&env.AUTH_TOKEN_SECRET.length>=32?"ready":"missing";
+      if (missing.length || migration?.version !== "2026_12_28_002" || tokenVerification!=="ready") {
         return response({
           ok:false,
           service:"SOUTHSTABR Finance API",
           database:"connected",
           schema:missing.length?"incomplete":"outdated",
-          encryption:"ready"
+          encryption:"ready",
+          tokenVerification
         },503,origin);
       }
       return response({
@@ -421,6 +423,7 @@ async function route(request,env) {
         database:"connected",
         schema:"ready",
         encryption:"ready",
+        tokenVerification,
         region:"ENAM"
       },200,origin);
     } catch {
