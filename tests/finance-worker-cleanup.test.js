@@ -7,7 +7,7 @@ test("stale staging cleanup is bounded, batched and restricted to incomplete sta
   const statements=[];
   const env={FINANCE_DB:{
     prepare(sql){return {sql,bind(value){return {sql,params:[value]};}};},
-    async batch(items){statements.push(...items);return [{meta:{changes:1}},{meta:{changes:3}},{meta:{changes:1}}];}
+    async batch(items){statements.push(...items);return [{meta:{changes:1}},{meta:{changes:3}},{meta:{changes:1}},{meta:{changes:1}}];}
   }};
   const result=await cleanupStaleStaging(env,now);
   assert.equal(result.auditEvents,1);
