@@ -7,7 +7,6 @@ import {
   CURRENCY_PROFILES
 } from "../moneta/profiles.js";
 
-const HUB_API_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const FINANCE_API_URL = "https://finance-api.southstabr-api.workers.dev";
 const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
 const COLLECTIONS = Object.freeze(Object.keys(blankState("BRL")).filter(key => Array.isArray(blankState("BRL")[key])));
@@ -249,21 +248,23 @@ function snapshotForProfile(profile,profileIndex,sourceStore) {
 }
 async function getHubToken(force=false) {
   if(!force&&activeToken&&Date.now()<activeTokenExpiresAt-30000)return activeToken;
-  const response=await fetch(HUB_API_URL+"/finance/token",{
-    method:"POST",
-    credentials:"include",
-    cache:"no-store",
-    headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
-    body:"{}"
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||typeof data.token!=="string"||typeof data.userId!=="string") {
-    const error=new Error(data.message||"The HUB could not confirm Finance access.");
-    error.status=response.status;
-    if(response.status===401||response.status===403){
-      lockFinanceForAccountChange(error.message);
+  const request=globalThis.window?.SouthstarHubAPI?.request;
+  if(typeof request!=="function")throw Object.assign(new Error("The shared SOUTHSTAR HUB client is unavailable."),{status:503,code:"hub_client_unavailable"});
+  let data;
+  try{
+    data=await request("/finance/token",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
+      body:"{}"
+    });
+  }catch(error){
+    if(error.status===401||error.status===403){
+      lockFinanceForAccountChange(error.message||"Finance access is no longer available.");
     }
     throw error;
+  }
+  if(typeof data.token!=="string"||typeof data.userId!=="string") {
+    throw Object.assign(new Error("The HUB could not confirm Finance access."),{status:503,code:"invalid_hub_token"});
   }
   if(signedInUserId&&signedInUserId!==data.userId){
     lockFinanceForAccountChange("The current browser session belongs to a different SOUTHSTAR HUB account.");
