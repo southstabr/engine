@@ -36,7 +36,7 @@ let lastSyncAt = null;
 let signedInUserId = null;
 let activeToken = null;
 let activeTokenExpiresAt = 0;
-let identityWatchTimer = null;
+let tokenRefreshTimer = null;
 
 class FinanceMemoryStorage {
   constructor(seed = []) {
@@ -80,7 +80,7 @@ function lockFinanceForAccountChange(message) {
   activeToken=null;
   activeTokenExpiresAt=0;
   if(syncTimer)clearTimeout(syncTimer);
-  if(identityWatchTimer)clearInterval(identityWatchTimer);
+  if(tokenRefreshTimer)clearTimeout(tokenRefreshTimer);
   if(storage){
     for(const key of storage.keys())storage.removeItem(key);
   }
@@ -115,35 +115,36 @@ function lockFinanceForAccountChange(message) {
   overlay.querySelector("button")?.addEventListener("click",()=>window.location.reload());
   publishState({locked:true});
 }
-async function verifyCurrentHubIdentity() {
-  if(!signedInUserId||syncState==="locked"||document.visibilityState==="hidden")return;
-  const response=await fetch(HUB_API_URL+"/auth/me",{
-    method:"GET",
-    credentials:"include",
-    cache:"no-store",
-    headers:{"Cache-Control":"no-store"}
-  });
-  if(response.status===401){
-    lockFinanceForAccountChange("The SOUTHSTAR HUB session has expired or changed. Reload Finance after signing in again.");
-    return;
-  }
-  if(!response.ok)return;
-  const profile=await response.json().catch(()=>null);
-  const currentUserId=profile?.user?.id;
-  if(typeof currentUserId!=="string"||currentUserId!==signedInUserId){
-    lockFinanceForAccountChange("The signed-in account changed. Finance has hidden the previous account's records.");
-  }
+function scheduleTokenRefresh() {
+  if(tokenRefreshTimer)clearTimeout(tokenRefreshTimer);
+  if(!activeToken||!activeTokenExpiresAt||syncState==="locked")return;
+  const delay=Math.max(1000,activeTokenExpiresAt-Date.now()-30000);
+  tokenRefreshTimer=window.setTimeout(async()=>{
+    try{
+      await getHubToken(true);
+    }catch(error){
+      if(error.status===401||error.status===403)return;
+      if(syncState==="locked")return;
+      if(Date.now()<activeTokenExpiresAt-5000){
+        tokenRefreshTimer=window.setTimeout(()=>scheduleTokenRefresh(),Math.max(1000,activeTokenExpiresAt-Date.now()-5000));
+      }else{
+        lockFinanceForAccountChange("Finance access could not be renewed before the signed access token expired. Reload after checking your SOUTHSTAR HUB session.");
+      }
+    }
+  },delay);
 }
 function startIdentityWatch() {
-  const check=()=>void verifyCurrentHubIdentity().catch(()=>{
-    // A temporary network interruption does not change the signed-in identity.
-    // All actual data writes remain protected by the HUB token introspection.
-  });
   const onSessionChange=()=>{
     lockFinanceForAccountChange("The SOUTHSTAR account session changed in another tab. Reload Finance to confirm the current account.");
   };
-  window.addEventListener("focus",check);
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check();});
+  const refreshIfNeeded=()=>{
+    if(!signedInUserId||syncState==="locked")return;
+    void getHubToken().catch(error=>{
+      if(error.status===401||error.status===403)lockFinanceForAccountChange(error.message);
+    });
+  };
+  window.addEventListener("focus",refreshIfNeeded);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshIfNeeded();});
   window.addEventListener("storage",event=>{
     if(event.key==="southstar.auth-event.v1"&&event.newValue)onSessionChange();
   });
@@ -156,7 +157,6 @@ function startIdentityWatch() {
     }
   } catch {}
   window.addEventListener("southstar:auth-change",onSessionChange);
-  identityWatchTimer=window.setInterval(check,30000);
 }
 
 function showMigrationDecision(localIndex,localStore) {
@@ -260,6 +260,9 @@ async function getHubToken(force=false) {
   if(!response.ok||typeof data.token!=="string"||typeof data.userId!=="string") {
     const error=new Error(data.message||"The HUB could not confirm Finance access.");
     error.status=response.status;
+    if(response.status===401||response.status===403){
+      lockFinanceForAccountChange(error.message);
+    }
     throw error;
   }
   if(signedInUserId&&signedInUserId!==data.userId){
@@ -270,7 +273,8 @@ async function getHubToken(force=false) {
   }
   activeToken=data.token;
   signedInUserId=data.userId;
-  activeTokenExpiresAt=Date.parse(data.expiresAt)||Date.now()+240000;
+  activeTokenExpiresAt=Date.parse(data.expiresAt)||Date.now()+120000;
+  scheduleTokenRefresh();
   return activeToken;
 }
 async function financeRequest(path,options={}) {
