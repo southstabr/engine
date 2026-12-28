@@ -151,7 +151,7 @@ function denyIfHubUnavailable(){
 }
 async function requireHubMembership(){
  // Local development and Playwright are deliberately exempt. Public hosting always checks with HUB.
- if(location.hostname==="localhost"||location.hostname==="127.0.0.1")return;
+ if(location.hostname==="localhost"||location.hostname==="127.0.0.1")return true;
  const decision=await waitForInitialHubDecision();
  if(decision.authorized!==true){
   denyAndRedirect(decision);
