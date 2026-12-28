@@ -64,15 +64,57 @@ async function readJson(request) {
     throw Object.assign(new Error("Invalid JSON request."),{status:400});
   }
 }
-async function authenticate(request) {
-  const match = /^Bearer ([A-Za-z0-9_-]{40,100})$/.exec(request.headers.get("authorization") || "");
+function decodeJwtPart(value) {
+  try { return JSON.parse(decoder.decode(fromB64url(value))); }
+  catch { return null; }
+}
+async function verifySignedFinanceToken(token,env) {
+  const parts=token.split(".");
+  if(parts.length!==3)return null;
+  if(typeof env.AUTH_TOKEN_SECRET!=="string"||env.AUTH_TOKEN_SECRET.length<32) {
+    throw Object.assign(new Error("The Finance token verification key is unavailable."),{status:503});
+  }
+  const [encodedHeader,encodedPayload,encodedSignature]=parts;
+  const header=decodeJwtPart(encodedHeader);
+  const claims=decodeJwtPart(encodedPayload);
+  if(!header||header.alg!=="HS256"||header.typ!=="JWT"||!claims)return null;
+  let signature;
+  try { signature=fromB64url(encodedSignature); }
+  catch { return null; }
+  const key=await crypto.subtle.importKey(
+    "raw",encoder.encode(env.AUTH_TOKEN_SECRET),{name:"HMAC",hash:"SHA-256"},false,["verify"]
+  );
+  let valid=false;
+  try {
+    valid=await crypto.subtle.verify("HMAC",key,signature,encoder.encode(encodedHeader+"."+encodedPayload));
+  } catch { return null; }
+  if(!valid)return null;
+  const now=Math.floor(Date.now()/1000);
+  if(claims.iss!=="southstabr-hub"||claims.aud!=="southstabr-finance"||
+     claims.scope!=="finance:readwrite"||
+     typeof claims.sub!=="string"||!/^[0-9a-f-]{36}$/i.test(claims.sub)||
+     typeof claims.sid!=="string"||!/^[0-9a-f-]{36}$/i.test(claims.sid)||
+     !Number.isInteger(claims.iat)||!Number.isInteger(claims.exp)||
+     claims.iat>now+30||claims.exp<=now||
+     claims.exp<=claims.iat||claims.exp-claims.iat>120||
+     typeof claims.jti!=="string"||claims.jti.length<16||claims.jti.length>80)return null;
+  return {userId:claims.sub,sessionId:claims.sid,expiresAt:new Date(claims.exp*1000).toISOString()};
+}
+async function authenticate(request,env) {
+  const match = /^Bearer ([A-Za-z0-9_.-]{40,2048})$/.exec(request.headers.get("authorization") || "");
   if (!match) return null;
+  const token=match[1];
+  // New tokens are verified locally. Their 120-second lifetime bounds account
+  // suspension, session revocation and entitlement-change propagation.
+  if(token.includes("."))return verifySignedFinanceToken(token,env);
+  // Temporary compatibility for already-issued opaque tokens. This path is
+  // removed after all clients have moved to signed tokens and the old TTL ends.
   let verified;
   try {
     verified = await fetch(HUB_VERIFY_URL,{
       method:"POST",
       headers:{
-        "Authorization":"Bearer "+match[1],
+        "Authorization":"Bearer "+token,
         "Content-Type":"application/json",
         "Cache-Control":"no-store"
       },
@@ -390,7 +432,7 @@ async function route(request,env) {
     }
   }
   if (!path.startsWith("/v1/finance/")) return response({error:"not_found"},404,origin);
-  const identity = await authenticate(request);
+  const identity = await authenticate(request,env);
   if (!identity) return response({error:"unauthorized"},401,origin);
   const currency = getCurrency(request);
   if (!currency) return response({error:"unsupported_currency"},400,origin);
