@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("MONETA opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
+test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle(/MONETA/);
+  await expect(page).toHaveTitle(/Finance/);
   await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
   await expect(page.locator(".main-balance")).toHaveCount(0);
   await expect(page.locator(".balance-panel > strong")).toBeVisible();
