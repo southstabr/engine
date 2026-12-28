@@ -1,9 +1,25 @@
 import { test, expect } from "@playwright/test";
 
 test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
+  const startupDiagnostics=[];
+  page.on("pageerror",error=>startupDiagnostics.push("PAGEERROR "+error.message));
+  page.on("console",message=>{if(message.type()==="error")startupDiagnostics.push("CONSOLE "+message.text());});
+  page.on("requestfailed",request=>startupDiagnostics.push("REQUEST "+request.url().split("?")[0]+" "+(request.failure()?.errorText||"failed")));
   await page.goto("/");
   await expect(page).toHaveTitle(/Finance/);
-  await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
+  try {
+    await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
+  } catch(error) {
+    const pageState=await page.evaluate(()=>({
+      title:document.title,
+      appText:document.querySelector("#app")?.innerText?.slice(0,1800)||"",
+      bodyText:document.body?.innerText?.slice(0,2400)||"",
+      languageReady:typeof window.SouthstarLanguage,
+      appScripts:[...document.scripts].map(script=>script.src).filter(Boolean)
+    }));
+    console.log("FINANCE_STARTUP_DIAGNOSTICS",JSON.stringify({startupDiagnostics,pageState}));
+    throw error;
+  }
   await expect(page.locator(".main-balance")).toHaveCount(0);
   await expect(page.locator(".balance-panel > strong")).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
