@@ -136,7 +136,7 @@ async function readProfile(env,userId,currency,key) {
   if (!profileRow) return {profile:null,collections:{},revision:0,updatedAt:null};
   const profile = await decryptValue(profileRow.profile_ciphertext,profileRow.profile_iv,profileAad(userId,currency),key);
   const result = await env.FINANCE_DB.prepare(
-    "SELECT collection,record_id,payload_ciphertext,payload_iv FROM finance_records WHERE user_id=?1 AND currency=?2 ORDER BY collection,record_id"
+    "SELECT collection,record_id,record_order,payload_ciphertext,payload_iv FROM finance_records WHERE user_id=?1 AND currency=?2 ORDER BY collection,record_order,record_id"
   ).bind(userId,currency).all();
   const collections = {};
   for (const row of result.results || []) {
@@ -234,11 +234,13 @@ async function writeProfile(request,env,identity,currency) {
 
     const statements = [];
     for (const collection of names) {
-      for (const record of body.collections[collection]) {
+      const rows=body.collections[collection];
+      for (let recordOrder=0;recordOrder<rows.length;recordOrder+=1) {
+        const record=rows[recordOrder];
         const encrypted = await encryptValue(record,recordAad(userId,currency,collection,record.id),key);
         statements.push(env.FINANCE_DB.prepare(
-          "INSERT INTO finance_record_staging(upload_id,user_id,currency,collection,record_id,payload_ciphertext,payload_iv) VALUES(?1,?2,?3,?4,?5,?6,?7)"
-        ).bind(uploadId,userId,currency,collection,record.id,encrypted.ciphertext,encrypted.iv));
+          "INSERT INTO finance_record_staging(upload_id,user_id,currency,collection,record_id,record_order,payload_ciphertext,payload_iv) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)"
+        ).bind(uploadId,userId,currency,collection,record.id,recordOrder,encrypted.ciphertext,encrypted.iv));
       }
     }
     for (let i=0;i<statements.length;i+=MAX_CHUNK) {
@@ -250,7 +252,7 @@ async function writeProfile(request,env,identity,currency) {
     const finalStatements = [
       env.FINANCE_DB.prepare("DELETE FROM finance_records WHERE user_id=?1 AND currency=?2").bind(userId,currency),
       env.FINANCE_DB.prepare(
-        "INSERT INTO finance_records(user_id,currency,collection,record_id,payload_ciphertext,payload_iv,created_at,updated_at) SELECT user_id,currency,collection,record_id,payload_ciphertext,payload_iv,created_at,?2 FROM finance_record_staging WHERE upload_id=?1"
+        "INSERT INTO finance_records(user_id,currency,collection,record_id,record_order,payload_ciphertext,payload_iv,created_at,updated_at) SELECT user_id,currency,collection,record_id,record_order,payload_ciphertext,payload_iv,created_at,?2 FROM finance_record_staging WHERE upload_id=?1"
       ).bind(uploadId,updatedAt),
       env.FINANCE_DB.prepare(
         "UPDATE finance_profiles SET profile_id=?1,profile_ciphertext=?2,profile_iv=?3,schema_version=?4,revision=revision+1,lock_token=NULL,lock_expires_at=NULL,updated_at=?5 WHERE user_id=?6 AND currency=?7 AND lock_token=?8"
