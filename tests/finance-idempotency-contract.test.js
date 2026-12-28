@@ -27,11 +27,11 @@ test("replayed successful Finance saves return the original result before stagin
 
 test("initial and manual Finance backups are account-scoped and idempotent",()=>{
   assert.match(worker,/async function createManualBackup\(request,env,identity,currency\)/);
-  assert.match(worker,/request\.headers\.get\("Idempotency-Key"\)/);
+  assert.match(worker,/request\.headers\.get\("X-Request-ID"\)/);
   assert.match(worker,/operation_type!=="manual_backup"/);
   assert.match(worker,/INSERT INTO finance_backups/);
   assert.match(worker,/INSERT INTO finance_audit_log/);
   assert.match(worker,/INSERT INTO finance_sync_operations\(user_id,operation_id,currency,operation_type,result_json\)[\s\S]*?'manual_backup'/);
   assert.match(client,/kind:"initial-backup"/);
-  assert.match(client,/headers:\{"Idempotency-Key":backupOperationId\}/);
+  assert.match(client,/headers:\{"X-Request-ID":backupOperationId\}/);
 });
