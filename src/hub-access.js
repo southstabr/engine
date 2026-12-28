@@ -1,6 +1,5 @@
 const HUB_API_URL="https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const HUB_SITE_ORIGIN="https://southstabr.github.io";
-const PRODUCT_CODE="FINANCE";
 let accessLocked=false;
 
 const styles=`
@@ -67,49 +66,51 @@ function safeHubDestination(rawUrl,fallbackPath){
   return destination.href;
  }catch{return new URL(fallbackPath,HUB_SITE_ORIGIN).href;}
 }
-async function requestHubDecision(){
- const headers=new Headers({"Content-Type":"application/json"});
- const response=await fetch(HUB_API_URL+"/access/check",{
-  method:"POST",
-  headers,
-  body:JSON.stringify({systemCode:PRODUCT_CODE}),
-  mode:"cors",
-  cache:"no-store",
-  credentials:"include"
- });
- let data={authorized:false};
- try{data=await response.json();}catch{throw new Error("The HUB returned an unreadable access decision.");}
- if(response.status===401||response.status===403)return data;
- if(!response.ok)throw new Error("The HUB could not complete the access check.");
- if(data.authorized!==true)throw new Error("The HUB did not grant permission to open Finance.");
- return data;
-}
-function setConnectionNotice(message,state="offline"){
- const shell=document.querySelector(".app-shell");
- let notice=document.querySelector("[data-hub-connection-status]");
- if(!message){notice?.remove();return;}
- if(!notice){
-  notice=document.createElement("div");
-  notice.className="hub-connection-notice";
-  notice.dataset.hubConnectionStatus="";
-  notice.setAttribute("role","status");
-  if(shell)shell.prepend(notice);
-  else document.body.prepend(notice);
+async function requestFinanceAccessToken(){
+ const controller=new AbortController();
+ const timeout=window.setTimeout(()=>controller.abort(),8000);
+ let response;
+ try{
+  response=await fetch(HUB_API_URL+"/finance/token",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
+   body:"{}",
+   mode:"cors",
+   cache:"no-store",
+   credentials:"include",
+   signal:controller.signal
+  });
+ }catch(error){
+  throw Object.assign(new Error("SOUTHSTAR HUB could not be reached."),{code:error?.name||"hub_unavailable"});
+ }finally{
+  window.clearTimeout(timeout);
  }
- notice.dataset.state=state;
- notice.textContent=message;
+ let data={};
+ try{data=await response.json();}catch{
+  throw Object.assign(new Error("SOUTHSTAR HUB returned an unreadable access response."),{code:"invalid_hub_response"});
+ }
+ if(response.status===401)return {authorized:false,reason:"login_required"};
+ if(response.status===403&&data.error==="product_access_required")return {authorized:false,reason:"membership_required"};
+ if(!response.ok)throw Object.assign(new Error(data.message||"SOUTHSTAR HUB could not verify Finance access."),{status:response.status});
+ if(typeof data.token!=="string"||data.token.length<100||
+    typeof data.userId!=="string"||!/^[0-9a-f-]{36}$/i.test(data.userId)||
+    typeof data.expiresAt!=="string"||!Number.isFinite(Date.parse(data.expiresAt))||
+    data.scope!=="finance:readwrite"){
+  throw Object.assign(new Error("SOUTHSTAR HUB returned an invalid Finance access token."),{code:"invalid_hub_token"});
+ }
+ return {...data,authorized:true};
 }
 async function waitForInitialHubDecision(){
- let attempt=0;
- for(;;){
-  try{return await requestHubDecision();}
+ const delays=[0,500,1500];
+ for(const delay of delays){
+  if(delay)await new Promise(resolve=>window.setTimeout(resolve,delay));
+  try{return await requestFinanceAccessToken();}
   catch{
-   attempt+=1;
-   setConnectionNotice("SOUTHSTAR HUB is temporarily unreachable. Finance is retrying the connection; your account has not been signed out.");
-   const wait=Math.min(30000,1500*Math.pow(2,Math.min(attempt-1,5)));
-   await new Promise(resolve=>window.setTimeout(resolve,wait));
+   // Retry a short, bounded number of times. The page must end in a clear
+   // recovery state rather than keeping the user on an endless loading screen.
   }
  }
+ return null;
 }
 function denyAndRedirect(decision){
  const loginRequired=decision.reason==="login_required";
@@ -149,16 +150,19 @@ function denyIfHubUnavailable(){
  );
 }
 async function requireHubMembership(){
- // Local development and Playwright are deliberately exempt. Public hosting always checks with HUB.
+ // Local development and Playwright use local storage without a production token.
  if(location.hostname==="localhost"||location.hostname==="127.0.0.1")return true;
  const decision=await waitForInitialHubDecision();
+ if(!decision){
+  denyIfHubUnavailable();
+  return false;
+ }
  if(decision.authorized!==true){
   denyAndRedirect(decision);
-  await new Promise(()=>{});
+  return false;
  }
- setConnectionNotice("");
- // Subsequent entitlement checks are performed when the 120-second signed
- // Finance token is renewed. Do not run a second independent HUB poll here.
- return true;
+ // Reuse this same signed token for the initial D1 connection. The HUB has
+ // already checked identity, account state and Finance entitlement.
+ return decision;
 }
 export { requireHubMembership };
