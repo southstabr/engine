@@ -1,4 +1,4 @@
-# Invariantes financeiros do SPANTIAL
+# Invariantes financeiros do Finance
 
 Este documento descreve as regras que o código actual deve preservar. Não é uma lista de funcionalidades futuras.
 
