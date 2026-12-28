@@ -17,7 +17,8 @@ test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 stora
   assert.equal(page.includes("membershipAllowed!==true)return"), false);
   assert.match(page, /src\/hub-access\.js/);
   assert.match(page, /initializeFinanceD1Sync/);
-  assert.ok(page.indexOf("initializeFinanceD1Sync()") < page.indexOf("import(\".\/src\/moneta\/app.js\")"), "Finance starts only after D1 storage is ready");
+  assert.match(page, /initializeFinanceD1Sync\(membership===true\?null:membership\)/);
+  assert.ok(page.indexOf("initializeFinanceD1Sync(") < page.indexOf('import("./src/moneta/app.js")'), "Finance starts only after D1 storage is ready");
   assert.match(page, /src\/moneta\/app\.js/);
   assert.doesNotMatch(page, /supabase|firebase/i);
 });
