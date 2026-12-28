@@ -371,6 +371,46 @@ export async function cleanupStaleStaging(env,now=Date.now()) {
     cutoff
   };
 }
+export async function reconcileOrphanedFinanceRows(env,now=Date.now()) {
+  const stagingCutoff=new Date(now-24*60*60*1000).toISOString();
+  const backupCutoff=new Date(now-90*24*60*60*1000).toISOString();
+  const statements=[
+    // Preserve an owner-scoped audit trail before removing structurally orphaned rows.
+    env.FINANCE_DB.prepare(
+      "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) SELECT lower(hex(randomblob(16))),s.user_id,s.currency,'orphan_reconciled','finance_staging',json_object('records',COUNT(*)) FROM finance_record_staging s LEFT JOIN finance_staging_uploads u ON u.upload_id=s.upload_id WHERE u.upload_id IS NULL GROUP BY s.user_id,s.currency"
+    ),
+    env.FINANCE_DB.prepare(
+      "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) SELECT lower(hex(randomblob(16))),r.user_id,r.currency,'orphan_reconciled','finance_records',json_object('records',COUNT(*)) FROM finance_records r LEFT JOIN finance_profiles p ON p.user_id=r.user_id AND p.currency=r.currency WHERE p.user_id IS NULL GROUP BY r.user_id,r.currency"
+    ),
+    env.FINANCE_DB.prepare(
+      "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) SELECT lower(hex(randomblob(16))),u.user_id,u.currency,'orphan_reconciled','finance_staging_uploads',json_object('uploads',COUNT(*),'cutoff',?1) FROM finance_staging_uploads u LEFT JOIN finance_profiles p ON p.user_id=u.user_id AND p.currency=u.currency WHERE p.user_id IS NULL AND u.created_at<?1 GROUP BY u.user_id,u.currency"
+    ).bind(stagingCutoff),
+    env.FINANCE_DB.prepare(
+      "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) SELECT lower(hex(randomblob(16))),b.user_id,b.currency,'orphan_reconciled','finance_backups',json_object('automatic_backups',COUNT(*),'retention_days',90) FROM finance_backups b LEFT JOIN finance_profiles p ON p.user_id=b.user_id AND p.currency=b.currency WHERE p.user_id IS NULL AND b.backup_type='automatic' AND b.created_at<?1 GROUP BY b.user_id,b.currency"
+    ).bind(backupCutoff),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_record_staging WHERE NOT EXISTS (SELECT 1 FROM finance_staging_uploads u WHERE u.upload_id=finance_record_staging.upload_id)"
+    ),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_records WHERE NOT EXISTS (SELECT 1 FROM finance_profiles p WHERE p.user_id=finance_records.user_id AND p.currency=finance_records.currency)"
+    ),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_staging_uploads WHERE created_at<?1 AND NOT EXISTS (SELECT 1 FROM finance_profiles p WHERE p.user_id=finance_staging_uploads.user_id AND p.currency=finance_staging_uploads.currency)"
+    ).bind(stagingCutoff),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_backups WHERE created_at<?1 AND backup_type='automatic' AND NOT EXISTS (SELECT 1 FROM finance_profiles p WHERE p.user_id=finance_backups.user_id AND p.currency=finance_backups.currency)"
+    ).bind(backupCutoff)
+  ];
+  const results=await env.FINANCE_DB.batch(statements);
+  return {
+    cutoffStaging:stagingCutoff,
+    cutoffAutomaticBackups:backupCutoff,
+    deletedStagingRecords:Number(results?.[4]?.meta?.changes)||0,
+    deletedFinanceRecords:Number(results?.[5]?.meta?.changes)||0,
+    deletedStagingUploads:Number(results?.[6]?.meta?.changes)||0,
+    deletedAutomaticBackups:Number(results?.[7]?.meta?.changes)||0
+  };
+}
 async function runScheduledBackups(env) {
   const profiles=await env.FINANCE_DB.prepare(
     "SELECT user_id,currency FROM finance_profiles WHERE revision>0 ORDER BY user_id,currency"
@@ -495,6 +535,13 @@ export default {
     }
     context.waitUntil(runScheduledBackups(env).then(result=>{
       console.log("Finance scheduled backup run completed",result);
+    }).catch(error=>{
+      console.error("Finance scheduled backup run failed",{code:error?.name||"backup_error"});
+    }));
+    context.waitUntil(reconcileOrphanedFinanceRows(env).then(result=>{
+      console.log("Finance orphan reconciliation completed",result);
+    }).catch(error=>{
+      console.error("Finance orphan reconciliation failed",{code:error?.name||"reconciliation_error"});
     }));
   }
 };
