@@ -12,7 +12,7 @@ test("stale staging cleanup is bounded, batched and restricted to incomplete sta
   const result=await cleanupStaleStaging(env,now);
   assert.equal(result.deletedRecords,3);
   assert.equal(result.deletedUploads,1);
-  assert.equal(result.cutoff,"2026-12-28T11:45:00.000Z");
+  assert.equal(result.cutoff,"2026-12-27T12:00:00.000Z");
   assert.equal(statements.length,2);
   assert.match(statements[0].sql,/DELETE FROM finance_record_staging/);
   assert.match(statements[0].sql,/created_at<\?1/);
