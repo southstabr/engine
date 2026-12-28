@@ -40,7 +40,7 @@ Os importadores de formatos históricos são fronteiras explícitas de migraçã
 
 ## Dados remotos e HUB
 
-O HUB mantém os dados de identidade, autenticação, assinaturas e pagamentos no projeto Neon Accounts. O projeto Neon Content account é separado e disponibiliza documentos por utilizador e produto para Finance e DICTIONARY. A separação desses bancos representa domínios distintos, não cópias de gerações do produto.
+O Neon mantém a identidade, autenticação, sessões, memberships, assinaturas e pagamentos, distribuídos entre DIRECTORY, ACCOUNTS A e ACCOUNTS B. Os registos financeiros e backups cifrados do Finance ficam no Cloudflare D1, servidos pelo Worker `finance-api`; o Neon não armazena workspaces financeiros. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais. Não existe um projeto Neon USER DATA/Content na arquitetura actual.
 
 Na inspeção atual, as tabelas de conteúdo estavam vazias. Nenhuma migração remota de conteúdo foi executada durante esta auditoria.
 
