@@ -22,7 +22,7 @@ function announceCloudSyncChange(){
 }
 
 function storageTarget(storage){
-  const target=storage??globalThis.localStorage;
+  const target=storage??globalThis.__FINANCE_REMOTE_STORAGE__??globalThis.localStorage;
   if(!target||typeof target.getItem!=="function"||typeof target.setItem!=="function"){
     throw new Error("Browser storage is unavailable.");
   }
@@ -37,7 +37,7 @@ function defaultProfile(){
   return {
     id:"brl-primary", name:"Brazilian Real", currency:"BRL", country:"BR",
     countryName:"Brazil", createdAt:new Date().toISOString(),
-    members:[defaultMember()], localOnly:true
+    members:[defaultMember()], localOnly:false
   };
 }
 
@@ -175,7 +175,7 @@ export function createFinancialProfile(index,currency,name="",storage){
   const profile={
     id:makeId(),name:String(name||spec.name).trim().slice(0,48),
     currency:spec.currency,country:spec.country,countryName:spec.countryName,
-    createdAt:new Date().toISOString(),members:[defaultMember()],localOnly:true
+    createdAt:new Date().toISOString(),members:[defaultMember()],localOnly:false
   };
   const next={...index,profiles:[...index.profiles,profile],activeProfileId:profile.id};
   const target=storageTarget(storage);
