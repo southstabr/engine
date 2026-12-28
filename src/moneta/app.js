@@ -591,7 +591,7 @@ document.addEventListener("change",event=>{
   if(event.target.closest("[data-fx-converter]"))updateFxConverter();
 });
 window.addEventListener("storage",event=>{
-  if(event.key?.startsWith("Finance.profile-data.v2.")||event.key==="Finance.profile-index.v2"){
+  if(event.key?.startsWith("moneta.profile-data.v2.")||event.key==="moneta.profile-index.v2"){
     try{
       profileIndex=loadProfileIndex();
       profile=getActiveProfile(profileIndex);
