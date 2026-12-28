@@ -356,7 +356,7 @@ async function status(env,identity,currency) {
   return response({saved:!!profile,revision:Number(profile?.revision)||0,recordCount:Number(records?.count)||0,updatedAt:profile?.updated_at||null,lastBackup:latest||null},200,ALLOWED_ORIGIN);
 }
 export async function cleanupStaleStaging(env,now=Date.now()) {
-  const cutoff=new Date(now-15*60*1000).toISOString();
+  const cutoff=new Date(now-24*60*60*1000).toISOString();
   const results=await env.FINANCE_DB.batch([
     env.FINANCE_DB.prepare(
       "DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE created_at<?1)"
