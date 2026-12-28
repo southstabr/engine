@@ -89,3 +89,11 @@ test("source import graph contains no circular module dependencies", async () =>
   }
   for (const file of graph.keys()) visit(file, []);
 });
+
+test("Finance locks its in-memory workspace immediately when the HUB session changes in another tab", async () => {
+  const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
+  assert.match(source, /southstar\.auth-event\.v1/);
+  assert.match(source, /new BroadcastChannel\("southstar-auth"\)/);
+  assert.match(source, /lockFinanceForAccountChange\(/);
+  assert.match(source, /window\.addEventListener\("storage"/);
+});
