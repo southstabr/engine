@@ -62,9 +62,9 @@
     import { initializeFinanceD1Sync } from "./src/cloud/finance-d1-sync.js";
     try {
       await window.SouthstarLanguage?.ready;
-      const membershipAllowed=await requireHubMembership();
-      if(membershipAllowed===true){
-        await initializeFinanceD1Sync();
+      const membership=await requireHubMembership();
+      if(membership===true||membership?.authorized===true){
+        await initializeFinanceD1Sync(membership===true?null:membership);
         await import("./src/moneta/app.js");
       }
     } catch (error) {
