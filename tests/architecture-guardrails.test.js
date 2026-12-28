@@ -106,7 +106,7 @@ test("Finance uses 120-second signed-token renewal instead of repeated HUB ident
   assert.match(source, /activeTokenExpiresAt=Date\.parse\(data\.expiresAt\)\|\|Date\.now\(\)\+120000/);
   assert.doesNotMatch(source, /fetch\(HUB_API_URL\+"\/auth\/me"/);
   assert.doesNotMatch(source, /setInterval\(check,30000\)/);
-  assert.match(source, /response\.status===401\|\|response\.status===403/);
+  assert.match(source, /error\.status===401\|\|error\.status===403/);
 });
 
 test("Finance obtains one bounded HUB token for the initial access and D1 session", async () => {
