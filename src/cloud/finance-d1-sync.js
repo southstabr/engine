@@ -9,10 +9,11 @@ import {
 
 const HUB_API_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const FINANCE_API_URL = "https://finance-api.southstabr-api.workers.dev";
-const CURRENCIES = Object.freeze(["BRL","CAD"]);
+const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
 const COLLECTIONS = Object.freeze(Object.keys(blankState("BRL")).filter(key => Array.isArray(blankState("BRL")[key])));
 const LOCAL_FINANCE_KEYS = Object.freeze([
   STORAGE_KEY,
+  PROFILE_INDEX_KEY,
   "financial-power.v1",
   "financial-power.active-profile.v1",
   "financial-power.recovery-backup.v1",
@@ -161,7 +162,7 @@ function snapshotForProfile(profile,profileIndex,sourceStore) {
   const collections={};
   for(const name of COLLECTIONS)collections[name]=Array.isArray(state[name])?state[name]:[];
   return {
-    profile:{...profile,localOnly:false,activeProfileId:profileIndex.activeProfileId},
+    profile:{...profile,localOnly:false,activeProfileId:profileIndex.activeProfileId,profileIndexCreatedAt:profileIndex.createdAt,stateCreatedAt:state.createdAt},
     collections,
     schemaVersion:Number(state.version)||2
   };
@@ -228,7 +229,8 @@ function indexFromRemote(remoteRows) {
   }
   if(!profiles.length)return null;
   if(!activeProfileId||!profiles.some(p=>p.id===activeProfileId))activeProfileId=profiles[0].id;
-  return {version:2,activeProfileId,profiles,createdAt:new Date().toISOString()};
+  const createdAt=remoteRows.map(({snapshot})=>snapshot.profile?.profileIndexCreatedAt).find(Boolean)||new Date().toISOString();
+  return {version:2,activeProfileId,profiles,createdAt};
 }
 function hydrateMemoryFromRemote(remoteRows) {
   const next=new FinanceMemoryStorage();
@@ -236,8 +238,9 @@ function hydrateMemoryFromRemote(remoteRows) {
     if(!snapshot?.profile)continue;
     const descriptor={...snapshot.profile,localOnly:false};
     const state=blankState(currency);
-    state.version=2;
+    state.version=Number(snapshot.schemaVersion)||2;
     state.currency=currency;
+    state.createdAt=snapshot.profile.stateCreatedAt||snapshot.profile.createdAt||state.createdAt;
     for(const name of COLLECTIONS)state[name]=Array.isArray(snapshot.collections?.[name])?snapshot.collections[name]:[];
     next.setItem(PROFILE_DATA_PREFIX+descriptor.id,JSON.stringify(state));
   }
