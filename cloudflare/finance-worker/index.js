@@ -232,6 +232,17 @@ async function writeProfile(request,env,identity,currency) {
   if (!Number.isInteger(body.expectedRevision) || body.expectedRevision < 0) {
     return response({error:"revision_required"},428,ALLOWED_ORIGIN);
   }
+  if(typeof body.operationId!=="string"||!/^[a-f0-9]{64}$/.test(body.operationId)){
+    return response({error:"idempotency_key_required"},428,ALLOWED_ORIGIN);
+  }
+  const priorOperation=await env.FINANCE_DB.prepare(
+    "SELECT operation_type,result_json FROM finance_sync_operations WHERE user_id=?1 AND operation_id=?2 AND currency=?3"
+  ).bind(identity.userId,body.operationId,currency).first();
+  if(priorOperation){
+    if(priorOperation.operation_type!=="profile_save")return response({error:"idempotency_key_conflict"},409,ALLOWED_ORIGIN);
+    try{return response(JSON.parse(priorOperation.result_json),200,ALLOWED_ORIGIN);}
+    catch{return response({error:"idempotency_result_invalid"},500,ALLOWED_ORIGIN);}
+  }
   const names = Object.keys(body.collections);
   if (names.some(name=>!COLLECTIONS.has(name))) return response({error:"unsupported_collection"},400,ALLOWED_ORIGIN);
   let total = 0;
@@ -294,6 +305,7 @@ async function writeProfile(request,env,identity,currency) {
 
     const encryptedProfile = await encryptValue(body.profile,profileAad(userId,currency),key);
     const updatedAt = new Date().toISOString();
+    const saveResult={ok:true,revision:currentRevision+1,recordCount:total,backupCreated:!!backup};
     const finalStatements = [
       env.FINANCE_DB.prepare("DELETE FROM finance_records WHERE user_id=?1 AND currency=?2").bind(userId,currency),
       env.FINANCE_DB.prepare(
@@ -307,9 +319,12 @@ async function writeProfile(request,env,identity,currency) {
       env.FINANCE_DB.prepare(
         "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) VALUES(?1,?2,?3,'profile_saved','finance_profile',?4)"
       ).bind(crypto.randomUUID(),userId,currency,JSON.stringify({records:total,expectedRevision:currentRevision})),
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_sync_operations(user_id,operation_id,currency,operation_type,result_json) VALUES(?1,?2,?3,'profile_save',?4)"
+      ).bind(userId,body.operationId,currency,JSON.stringify(saveResult))
     ];
     await env.FINANCE_DB.batch(finalStatements);
-    return response({ok:true,revision:currentRevision+1,recordCount:total,backupCreated:!!backup},200,ALLOWED_ORIGIN);
+    return response(saveResult,200,ALLOWED_ORIGIN);
   } catch (error) {
     await env.FINANCE_DB.prepare("DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE lock_token=?1)").bind(lockToken).run().catch(()=>{});
     await env.FINANCE_DB.prepare("DELETE FROM finance_staging_uploads WHERE lock_token=?1").bind(lockToken).run().catch(()=>{});
