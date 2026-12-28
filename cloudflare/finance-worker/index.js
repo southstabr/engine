@@ -381,12 +381,16 @@ export async function cleanupStaleStaging(env,now=Date.now()) {
     ).bind(cutoff),
     env.FINANCE_DB.prepare(
       "DELETE FROM finance_staging_uploads WHERE created_at<?1"
-    ).bind(cutoff)
+    ).bind(cutoff),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_sync_operations WHERE created_at<datetime('now','-90 days')"
+    )
   ]);
   return {
     auditEvents:Number(results?.[0]?.meta?.changes)||0,
     deletedRecords:Number(results?.[1]?.meta?.changes)||0,
     deletedUploads:Number(results?.[2]?.meta?.changes)||0,
+    deletedIdempotencyKeys:Number(results?.[3]?.meta?.changes)||0,
     cutoff
   };
 }
