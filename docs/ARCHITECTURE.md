@@ -1,4 +1,4 @@
-# MONETA: runtime e fronteiras de migração
+# Finance: runtime e fronteiras de migração
 
 ## Entrada publicada e implementação em execução
 
@@ -40,7 +40,7 @@ Os importadores de formatos históricos são fronteiras explícitas de migraçã
 
 ## Dados remotos e HUB
 
-O HUB mantém os dados de identidade, autenticação, assinaturas e pagamentos no projeto Neon Accounts. O projeto Neon Content account é separado e disponibiliza documentos por utilizador e produto para MONETA e DICTIONARY. A separação desses bancos representa domínios distintos, não cópias de gerações do produto.
+O HUB mantém os dados de identidade, autenticação, assinaturas e pagamentos no projeto Neon Accounts. O projeto Neon Content account é separado e disponibiliza documentos por utilizador e produto para Finance e DICTIONARY. A separação desses bancos representa domínios distintos, não cópias de gerações do produto.
 
 Na inspeção atual, as tabelas de conteúdo estavam vazias. Nenhuma migração remota de conteúdo foi executada durante esta auditoria.
 
