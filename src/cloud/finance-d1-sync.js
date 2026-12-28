@@ -117,7 +117,9 @@ function lockFinanceForAccountChange(message) {
 function scheduleTokenRefresh() {
   if(tokenRefreshTimer)clearTimeout(tokenRefreshTimer);
   if(!activeToken||!activeTokenExpiresAt||syncState==="locked")return;
-  const delay=Math.max(1000,activeTokenExpiresAt-Date.now()-30000);
+  // Jitter renewal by 15-30 seconds so simultaneous sessions do not stampede Neon.
+  const renewalLeadMs=15000+Math.floor(Math.random()*15000);
+  const delay=Math.max(1000,activeTokenExpiresAt-Date.now()-renewalLeadMs);
   tokenRefreshTimer=window.setTimeout(async()=>{
     try{
       await getHubToken(true);
