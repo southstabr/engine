@@ -26,6 +26,7 @@
       const value = localStorage.getItem("southstar.theme.preference.v1");
       source = localStorage.getItem("southstar.theme.preference.source.v1");
       if (value === "light" || value === "dark") saved = value;
+      else if (value === "system") saved = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
     }
   } catch {}
   const trusted = Boolean(saved) && (source === "manual" || source === "account" || (source === null && saved === "dark"));
