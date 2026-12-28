@@ -313,6 +313,32 @@ async function status(env,identity,currency) {
   ).bind(identity.userId,currency).first();
   return response({saved:!!profile,revision:Number(profile?.revision)||0,recordCount:Number(records?.count)||0,updatedAt:profile?.updated_at||null,lastBackup:latest||null},200,ALLOWED_ORIGIN);
 }
+async function runScheduledBackups(env) {
+  const profiles=await env.FINANCE_DB.prepare(
+    "SELECT user_id,currency FROM finance_profiles WHERE revision>0 ORDER BY user_id,currency"
+  ).all();
+  const results={checked:0,created:0,failed:0};
+  for(const row of profiles.results||[]){
+    results.checked+=1;
+    try{
+      const key=await encryptionKey(env);
+      const snapshot=await readProfile(env,row.user_id,row.currency,key);
+      const backup=await maybeCreateDailyBackup(env,row.user_id,row.currency,snapshot,key);
+      if(backup)results.created+=1;
+      await env.FINANCE_DB.prepare(
+        "DELETE FROM finance_backups WHERE user_id=?1 AND currency=?2 AND backup_type='automatic' AND created_at<datetime('now','-90 days')"
+      ).bind(row.user_id,row.currency).run();
+    }catch(error){
+      results.failed+=1;
+      console.error("Finance scheduled backup failed for one profile",{
+        currency:row.currency,
+        code:error?.name||"backup_error"
+      });
+    }
+  }
+  return results;
+}
+
 async function route(request,env) {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
@@ -363,5 +389,10 @@ export default {
       const status = Number(error?.status) >= 400 && Number(error?.status) <= 599 ? Number(error.status) : 500;
       return response({error:status===500?"finance_service_error":"request_error",message:status===500?"The Finance service could not complete this request.":error.message},status,request.headers.get("origin"));
     }
+  },
+  async scheduled(controller,env,context) {
+    context.waitUntil(runScheduledBackups(env).then(result=>{
+      console.log("Finance scheduled backup run completed",result);
+    }));
   }
 };
