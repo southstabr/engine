@@ -68,7 +68,7 @@ function decodeJwtPart(value) {
   try { return JSON.parse(decoder.decode(fromB64url(value))); }
   catch { return null; }
 }
-async function verifySignedFinanceToken(token,env) {
+export async function verifySignedFinanceToken(token,env) {
   const parts=token.split(".");
   if(parts.length!==3)return null;
   if(typeof env.AUTH_TOKEN_SECRET!=="string"||env.AUTH_TOKEN_SECRET.length<32) {
@@ -100,7 +100,7 @@ async function verifySignedFinanceToken(token,env) {
      typeof claims.jti!=="string"||claims.jti.length<16||claims.jti.length>80)return null;
   return {userId:claims.sub,sessionId:claims.sid,expiresAt:new Date(claims.exp*1000).toISOString()};
 }
-async function authenticate(request,env) {
+export async function authenticate(request,env) {
   const match = /^Bearer ([A-Za-z0-9_.-]{40,2048})$/.exec(request.headers.get("authorization") || "");
   if (!match) return null;
   const token=match[1];
