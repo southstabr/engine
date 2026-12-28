@@ -21,6 +21,14 @@ const LOCAL_FINANCE_KEYS = Object.freeze([
   "porquinho.financeiro.v4",
   "porquinho.financeiro.v3",
   "porquinho.financeiro.v2",
+  "porquinho.financeiro.v1",
+  "financial-power.v1",
+  "financial-power.active-profile.v1",
+  "financial-power.profile.BRL.v1",
+  "financial-power.profile.CAD.v1",
+  "porquinho.financeiro.v4",
+  "porquinho.financeiro.v3",
+  "porquinho.financeiro.v2",
   "porquinho.financeiro.v1"
 ]);
 const MEMORY_INDEX_KEY = PROFILE_INDEX_KEY;
@@ -257,7 +265,7 @@ async function persistProfile(profile,profileIndex,sourceStore) {
   const expected=await checksum(snapshot);
   const actual=await checksum({
     profile:{...verified.profile,localOnly:false},
-    collections:verified.collections,
+    collections:Object.fromEntries(COLLECTIONS.map(name=>[name,Array.isArray(verified.collections?.[name])?verified.collections[name]:[]])),
     schemaVersion:verified.schemaVersion
   });
   if(expected!==actual)throw new Error("Finance verification checksum did not match. The previous copy was preserved.");
@@ -346,6 +354,8 @@ export async function initializeFinanceD1Sync() {
     const hydrated=hydrateMemoryFromRemote(remote);
     initial=hydrated;
     if(!hydrated.index)throw new Error("The Finance database returned an invalid profile set.");
+    const legacyPending=collectLegacyLocalStorage().hasData;
+    globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=legacyPending;
   }else{
     initial=await importLegacyLocalData(collectLegacyLocalStorage());
   }
