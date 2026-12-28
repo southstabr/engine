@@ -45,7 +45,7 @@ function escapeText(value){
 }
 function render(){
   if(bootError){
-    root.innerHTML='<main class="recovery-screen"><p class="eyebrow">MONETA / DATA PROTECTION</p><h1>Your saved data needs attention.</h1><p>'+escapeText(bootError)+'</p><p>The original data has not been deleted or overwritten. Restore access to the original profile storage before continuing.</p></main>';
+    root.innerHTML='<main class="recovery-screen"><p class="eyebrow">Finance / DATA PROTECTION</p><h1>Your saved data needs attention.</h1><p>'+escapeText(bootError)+'</p><p>The original data has not been deleted or overwritten. Restore access to the original profile storage before continuing.</p></main>';
     return;
   }
   root.innerHTML=renderApp(state,route,profile,profileIndex,exchangeSnapshot,priceLevels);
@@ -92,7 +92,7 @@ function closeModal(){document.querySelector(".modal-scrim")?.remove();}
 function amountModal(action,id,title){
   document.querySelector(".modal-scrim")?.remove();
   document.body.insertAdjacentHTML("beforeend",
-    '<div class="modal-scrim" data-close-modal><section class="modal-panel compact-modal" role="dialog" aria-modal="true"><header class="modal-header"><div><p class="eyebrow">MONETA / PROGRESS</p><h2>'+title+'</h2><p>This updates your planning record. It does not create a bank transaction.</p></div><button class="icon-close" type="button" data-close-modal>×</button></header><form data-amount-form data-action="'+action+'" data-id="'+escapeText(id)+'"><label class="field"><span>Amount to add</span><input name="amount" inputmode="decimal" placeholder="'+(profile.currency==="BRL"?"0,00":"0.00")+'" required></label><footer class="form-actions"><button type="button" class="button quiet" data-close-modal>Cancel</button><button type="submit" class="button primary">Save progress</button></footer></form></section></div>');
+    '<div class="modal-scrim" data-close-modal><section class="modal-panel compact-modal" role="dialog" aria-modal="true"><header class="modal-header"><div><p class="eyebrow">Finance / PROGRESS</p><h2>'+title+'</h2><p>This updates your planning record. It does not create a bank transaction.</p></div><button class="icon-close" type="button" data-close-modal>×</button></header><form data-amount-form data-action="'+action+'" data-id="'+escapeText(id)+'"><label class="field"><span>Amount to add</span><input name="amount" inputmode="decimal" placeholder="'+(profile.currency==="BRL"?"0,00":"0.00")+'" required></label><footer class="form-actions"><button type="button" class="button quiet" data-close-modal>Cancel</button><button type="submit" class="button primary">Save progress</button></footer></form></section></div>');
 }
 function transferModal(){
   const accounts=state.accounts||[];
@@ -100,7 +100,7 @@ function transferModal(){
   const options=accounts.map((account,index)=>'<option value="'+escapeText(account.id)+'">'+escapeText(account.name)+'</option>').join("");
   document.querySelector(".modal-scrim")?.remove();
   document.body.insertAdjacentHTML("beforeend",
-    '<div class="modal-scrim" data-close-modal><section class="modal-panel compact-modal" role="dialog" aria-modal="true"><header class="modal-header"><div><p class="eyebrow">MONETA / INTERNAL MOVEMENT</p><h2>Move money between accounts.</h2><p>A transfer changes two account balances. It is not income or spending.</p></div><button class="icon-close" type="button" data-close-modal>×</button></header><form data-transfer-form><div class="form-grid"><label class="field"><span>From account</span><select name="fromAccountId" required>'+options+'</select></label><label class="field"><span>To account</span><select name="toAccountId" required>'+options+'</select></label><label class="field"><span>Amount</span><input name="amount" inputmode="decimal" placeholder="'+(profile.currency==="BRL"?"0,00":"0.00")+'" required></label><label class="field"><span>Date</span><input name="date" type="date" value="'+todayISO()+'" required></label><label class="field"><span>Description</span><input name="description" maxlength="100" placeholder="Move to savings"></label></div><footer class="form-actions"><button type="button" class="button quiet" data-close-modal>Cancel</button><button type="submit" class="button primary">Record transfer</button></footer></form></section></div>');
+    '<div class="modal-scrim" data-close-modal><section class="modal-panel compact-modal" role="dialog" aria-modal="true"><header class="modal-header"><div><p class="eyebrow">Finance / INTERNAL MOVEMENT</p><h2>Move money between accounts.</h2><p>A transfer changes two account balances. It is not income or spending.</p></div><button class="icon-close" type="button" data-close-modal>×</button></header><form data-transfer-form><div class="form-grid"><label class="field"><span>From account</span><select name="fromAccountId" required>'+options+'</select></label><label class="field"><span>To account</span><select name="toAccountId" required>'+options+'</select></label><label class="field"><span>Amount</span><input name="amount" inputmode="decimal" placeholder="'+(profile.currency==="BRL"?"0,00":"0.00")+'" required></label><label class="field"><span>Date</span><input name="date" type="date" value="'+todayISO()+'" required></label><label class="field"><span>Description</span><input name="description" maxlength="100" placeholder="Move to savings"></label></div><footer class="form-actions"><button type="button" class="button quiet" data-close-modal>Cancel</button><button type="submit" class="button primary">Record transfer</button></footer></form></section></div>');
 }
 function openDeleteConfirmation(id){
   const mod=getModule(route);
@@ -337,14 +337,14 @@ async function ensureFxData(force=false){
 }
 function exportBackup(){
   const payload=JSON.stringify({
-    application:"MONETA",schemaVersion:2,exportedAt:new Date().toISOString(),
+    application:"Finance",schemaVersion:2,exportedAt:new Date().toISOString(),
     activeProfile:profile.id,
     profiles:profileIndex.profiles.map(item=>({profile:item,data:loadProfileState(item)}))
   },null,2);
   const blob=new Blob([payload],{type:"application/json"});
   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
   anchor.href=url;
-  anchor.download="moneta-"+profile.currency.toLowerCase()+"-backup-"+todayISO()+".json";
+  anchor.download="Finance-"+profile.currency.toLowerCase()+"-backup-"+todayISO()+".json";
   anchor.click();
   URL.revokeObjectURL(url);
   notify("Profile backup prepared.");
@@ -591,7 +591,7 @@ document.addEventListener("change",event=>{
   if(event.target.closest("[data-fx-converter]"))updateFxConverter();
 });
 window.addEventListener("storage",event=>{
-  if(event.key?.startsWith("moneta.profile-data.v2.")||event.key==="moneta.profile-index.v2"){
+  if(event.key?.startsWith("Finance.profile-data.v2.")||event.key==="Finance.profile-index.v2"){
     try{
       profileIndex=loadProfileIndex();
       profile=getActiveProfile(profileIndex);
