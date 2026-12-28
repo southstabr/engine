@@ -436,7 +436,7 @@ function scheduleSync() {
   publishState();
   syncTimer=setTimeout(()=>void syncNow(),900);
 }
-export async function initializeFinanceD1Sync() {
+export async function initializeFinanceD1Sync(bootstrapToken=null) {
   const host=globalThis.location?.hostname||"";
   if(host==="localhost"||host==="127.0.0.1"){
     // Local development and Playwright run without the production HUB or D1.
@@ -451,7 +451,19 @@ export async function initializeFinanceD1Sync() {
   }
   syncState="connecting";
   publishState();
-  await getHubToken(true);
+  const bootstrapExpiry=Date.parse(bootstrapToken?.expiresAt||"");
+  if(bootstrapToken?.authorized===true&&
+     typeof bootstrapToken.token==="string"&&bootstrapToken.token.length>=100&&
+     typeof bootstrapToken.userId==="string"&&/^[0-9a-f-]{36}$/i.test(bootstrapToken.userId)&&
+     Number.isFinite(bootstrapExpiry)&&bootstrapExpiry>Date.now()&&
+     bootstrapToken.scope==="finance:readwrite"){
+    activeToken=bootstrapToken.token;
+    signedInUserId=bootstrapToken.userId;
+    activeTokenExpiresAt=bootstrapExpiry;
+    scheduleTokenRefresh();
+  }else{
+    await getHubToken(true);
+  }
   const remote=await readAllRemote();
   const remoteHasData=remote.some(item=>Boolean(item.snapshot.profile));
   let initial;
