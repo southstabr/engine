@@ -274,7 +274,7 @@ async function writeProfile(request,env,identity,currency) {
       : null;
     const uploadId = crypto.randomUUID();
     await env.FINANCE_DB.prepare(
-      "INSERT INTO finance_staging_uploads(upload_id,user_id,currency,expected_revision,lock_token,record_count) VALUES(?1,?2,?3,?4,?5,?6)"
+      "INSERT INTO finance_staging_uploads(upload_id,user_id,currency,expected_revision,lock_token,record_count,created_at) VALUES(?1,?2,?3,?4,?5,?6,strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
     ).bind(uploadId,userId,currency,currentRevision,lockToken,total).run();
 
     const statements = [];
@@ -355,6 +355,22 @@ async function status(env,identity,currency) {
   ).bind(identity.userId,currency).first();
   return response({saved:!!profile,revision:Number(profile?.revision)||0,recordCount:Number(records?.count)||0,updatedAt:profile?.updated_at||null,lastBackup:latest||null},200,ALLOWED_ORIGIN);
 }
+export async function cleanupStaleStaging(env,now=Date.now()) {
+  const cutoff=new Date(now-15*60*1000).toISOString();
+  const results=await env.FINANCE_DB.batch([
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE created_at<?1)"
+    ).bind(cutoff),
+    env.FINANCE_DB.prepare(
+      "DELETE FROM finance_staging_uploads WHERE created_at<?1"
+    ).bind(cutoff)
+  ]);
+  return {
+    deletedRecords:Number(results?.[0]?.meta?.changes)||0,
+    deletedUploads:Number(results?.[1]?.meta?.changes)||0,
+    cutoff
+  };
+}
 async function runScheduledBackups(env) {
   const profiles=await env.FINANCE_DB.prepare(
     "SELECT user_id,currency FROM finance_profiles WHERE revision>0 ORDER BY user_id,currency"
@@ -407,7 +423,7 @@ async function route(request,env) {
       ).first();
       await encryptionKey(env);
       const tokenVerification=typeof env.AUTH_TOKEN_SECRET==="string"&&env.AUTH_TOKEN_SECRET.length>=32?"ready":"missing";
-      if (missing.length || migration?.version !== "2026_12_28_002" || tokenVerification!=="ready") {
+      if (missing.length || migration?.version !== "2026_12_28_003" || tokenVerification!=="ready") {
         return response({
           ok:false,
           service:"SOUTHSTABR Finance API",
@@ -469,6 +485,14 @@ export default {
     }
   },
   async scheduled(controller,env,context) {
+    if(controller.cron==="*/15 * * * *"){
+      context.waitUntil(cleanupStaleStaging(env).then(result=>{
+        console.log("Finance stale staging cleanup completed",result);
+      }).catch(error=>{
+        console.error("Finance stale staging cleanup failed",{code:error?.name||"cleanup_error"});
+      }));
+      return;
+    }
     context.waitUntil(runScheduledBackups(env).then(result=>{
       console.log("Finance scheduled backup run completed",result);
     }));
