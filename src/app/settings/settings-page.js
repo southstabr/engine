@@ -43,9 +43,9 @@ function renderDataAndPrivacy() {
     '<div class="moneta-settings-panel-heading"><p class="moneta-overline">YOUR INFORMATION</p><h2>Your records stay under your control.</h2>' +
     '<p>Finance stores personal financial records in encrypted Cloudflare D1. Browser-only preferences and any legacy data awaiting an explicit migration are identified separately.</p></div>' +
     '<div class="moneta-privacy-facts">' +
-    '<article><span class="moneta-privacy-icon" aria-hidden="true">▣</span><div><strong>Local-first storage</strong><p>Financial entries are kept in the browser profile used on this device.</p></div></article>' +
-    '<article><span class="moneta-privacy-icon" aria-hidden="true">↗</span><div><strong>Backups are portable</strong><p>Export a backup before changing devices, clearing browser data or reinstalling the browser.</p></div></article>' +
-    '<article><span class="moneta-privacy-icon" aria-hidden="true">⌁</span><div><strong>Restore with care</strong><p>Importing a backup replaces the current financial profile after validation.</p></div></article>' +
+    '<article><span class="moneta-privacy-icon" aria-hidden="true">▣</span><div><strong>Account-bound cloud storage</strong><p>Your signed-in Finance records are encrypted and saved in Cloudflare D1, separately for each account and currency profile.</p></div></article>' +
+    '<article><span class="moneta-privacy-icon" aria-hidden="true">↗</span><div><strong>Cloud recovery and portable backups</strong><p>Scheduled recovery copies are maintained in Cloudflare. You can also export a separate backup when you want to move or archive your records.</p></div></article>' +
+    '<article><span class="moneta-privacy-icon" aria-hidden="true">⌁</span><div><strong>Restore with care</strong><p>Importing a backup replaces only the selected account and currency profile after validation. It does not change another account.</p></div></article>' +
     '</div>' +
     '<div class="moneta-backup-actions"><button type="button" id="export" class="primary-button">Export financial backup</button>' +
     '<label class="moneta-import-button">Restore from backup<input id="import-file" type="file" accept="application/json,.json"></label></div>' +
