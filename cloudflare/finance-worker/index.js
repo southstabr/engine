@@ -351,9 +351,42 @@ async function route(request,env) {
   if (path === "/health" && request.method === "GET") {
     try {
       await env.FINANCE_DB.prepare("SELECT 1").first();
-      return response({ok:true,service:"SOUTHSTABR Finance API",database:"connected",region:"ENAM"},200,origin);
+      const schema = await env.FINANCE_DB.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('finance_profiles','finance_records','finance_backups','finance_audit_log','finance_staging_uploads','finance_record_staging','finance_schema_migrations','finance_sync_operations')"
+      ).all();
+      const required = [
+        "finance_profiles","finance_records","finance_backups","finance_audit_log",
+        "finance_staging_uploads","finance_record_staging","finance_schema_migrations","finance_sync_operations"
+      ];
+      const present = new Set((schema.results || []).map(row=>row.name));
+      const missing = required.filter(name=>!present.has(name));
+      const migration = await env.FINANCE_DB.prepare(
+        "SELECT version FROM finance_schema_migrations ORDER BY version DESC LIMIT 1"
+      ).first();
+      await encryptionKey(env);
+      if (missing.length || migration?.version !== "2026_12_28_002") {
+        return response({
+          ok:false,
+          service:"SOUTHSTABR Finance API",
+          database:"connected",
+          schema:missing.length?"incomplete":"outdated",
+          encryption:"ready"
+        },503,origin);
+      }
+      return response({
+        ok:true,
+        service:"SOUTHSTABR Finance API",
+        database:"connected",
+        schema:"ready",
+        encryption:"ready",
+        region:"ENAM"
+      },200,origin);
     } catch {
-      return response({ok:false,service:"SOUTHSTABR Finance API",database:"unavailable"},503,origin);
+      return response({
+        ok:false,
+        service:"SOUTHSTABR Finance API",
+        database:"unavailable_or_not_ready"
+      },503,origin);
     }
   }
   if (!path.startsWith("/v1/finance/")) return response({error:"not_found"},404,origin);
