@@ -1,0 +1,356 @@
+const ALLOWED_ORIGIN = "https://southstabr.github.io";
+const ISSUER = "southstabr-hub";
+const AUDIENCE = "southstabr-finance";
+const MAX_BODY_BYTES = 1500000;
+const MAX_RECORDS = 12000;
+const MAX_CHUNK = 200;
+const COLLECTIONS = new Set([
+  "accounts","incomeItems","expenses","transfers","paymentPlans","clients","clientVisits",
+  "incomeSources","budgets","bills","subscriptions","goals","reserves","debts","purchasePlans",
+  "assets","quotes","products","shoppingLists","priceObservations","shoppingHistory","financialWorkspace"
+]);
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function response(body,status,origin,extra) {
+  const headers = new Headers({
+    "Content-Type":"application/json; charset=utf-8",
+    "Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff",
+    "Referrer-Policy":"no-referrer",
+    "Vary":"Origin"
+  });
+  if (origin === ALLOWED_ORIGIN) {
+    headers.set("Access-Control-Allow-Origin",ALLOWED_ORIGIN);
+    headers.set("Access-Control-Allow-Credentials","true");
+    headers.set("Access-Control-Allow-Methods","GET,POST,PUT,DELETE,OPTIONS");
+    headers.set("Access-Control-Allow-Headers","Authorization,Content-Type,X-Request-ID");
+    headers.set("Access-Control-Max-Age","600");
+  }
+  if (extra) for (const [key,value] of Object.entries(extra)) headers.set(key,String(value));
+  return new Response(JSON.stringify(body),{status,headers});
+}
+function b64url(bytes) {
+  let raw = "";
+  for (let i=0;i<bytes.length;i+=1) raw += String.fromCharCode(bytes[i]);
+  return btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+function fromB64url(value) {
+  const normal = String(value).replace(/-/g,"+").replace(/_/g,"/");
+  const padded = normal + "=".repeat((4-normal.length%4)%4);
+  const raw = atob(padded);
+  const out = new Uint8Array(raw.length);
+  for (let i=0;i<raw.length;i+=1) out[i]=raw.charCodeAt(i);
+  return out;
+}
+function hex(bytes) {
+  return Array.from(bytes).map(value=>value.toString(16).padStart(2,"0")).join("");
+}
+function validCurrency(value) {
+  return value === "BRL" || value === "CAD" || value === "USD";
+}
+function safeId(value,max=180) {
+  return typeof value === "string" && value.length > 0 && value.length <= max && !/[\u0000-\u001f]/.test(value);
+}
+async function readJson(request) {
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > MAX_BODY_BYTES) throw Object.assign(new Error("Request body is too large."),{status:413});
+  const raw = await request.text();
+  if (encoder.encode(raw).byteLength > MAX_BODY_BYTES) throw Object.assign(new Error("Request body is too large."),{status:413});
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a JSON object.");
+    return value;
+  } catch {
+    throw Object.assign(new Error("Invalid JSON request."),{status:400});
+  }
+}
+async function authenticate(request,env) {
+  const match = /^Bearer ([A-Za-z0-9_-]{20,4096})$/.exec(request.headers.get("authorization") || "");
+  if (!match || !env.AUTH_TOKEN_SECRET) return null;
+  const parts = match[1].split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(decoder.decode(fromB64url(parts[0])));
+    const claims = JSON.parse(decoder.decode(fromB64url(parts[1])));
+    if (header.alg !== "HS256" || header.typ !== "JWT") return null;
+    const key = await crypto.subtle.importKey(
+      "raw",fromB64url(env.AUTH_TOKEN_SECRET),{name:"HMAC",hash:"SHA-256"},false,["verify"]
+    );
+    const valid = await crypto.subtle.verify(
+      "HMAC",key,fromB64url(parts[2]),encoder.encode(parts[0]+"."+parts[1])
+    );
+    const now = Math.floor(Date.now()/1000);
+    if (!valid || claims.iss !== ISSUER || claims.aud !== AUDIENCE ||
+        typeof claims.sub !== "string" || !/^[0-9a-f-]{36}$/i.test(claims.sub) ||
+        claims.scope !== "finance:readwrite" || !Number.isInteger(claims.iat) ||
+        !Number.isInteger(claims.exp) || claims.iat > now+30 || claims.exp <= now ||
+        claims.exp-claims.iat > 600) return null;
+    return {userId:claims.sub,tokenId:claims.jti || null,expiresAt:claims.exp};
+  } catch {
+    return null;
+  }
+}
+async function encryptionKey(env) {
+  if (!env.FINANCE_DATA_ENCRYPTION_KEY) throw new Error("Finance encryption key is unavailable.");
+  const raw = fromB64url(env.FINANCE_DATA_ENCRYPTION_KEY);
+  if (raw.byteLength !== 32) throw new Error("Finance encryption key has an invalid length.");
+  return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+async function encryptValue(value,aad,key) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = encoder.encode(JSON.stringify(value));
+  const cipher = await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(aad)},key,data);
+  return {ciphertext:b64url(new Uint8Array(cipher)),iv:b64url(iv),byteSize:data.byteLength};
+}
+async function decryptValue(ciphertext,iv,aad,key) {
+  const clear = await crypto.subtle.decrypt(
+    {name:"AES-GCM",iv:fromB64url(iv),additionalData:encoder.encode(aad)},
+    key,fromB64url(ciphertext)
+  );
+  return JSON.parse(decoder.decode(clear));
+}
+function profileAad(userId,currency) {
+  return userId+"|"+currency+"|profile";
+}
+function recordAad(userId,currency,collection,recordId) {
+  return userId+"|"+currency+"|"+collection+"|"+recordId;
+}
+function backupAad(userId,currency,backupId) {
+  return userId+"|"+currency+"|backup|"+backupId;
+}
+async function checksum(value) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(JSON.stringify(value)))));
+}
+function getCurrency(request) {
+  const currency = new URL(request.url).searchParams.get("currency") || "BRL";
+  return validCurrency(currency) ? currency : null;
+}
+async function readProfile(env,userId,currency,key) {
+  const profileRow = await env.FINANCE_DB.prepare(
+    "SELECT profile_id,profile_ciphertext,profile_iv,schema_version,revision,updated_at FROM finance_profiles WHERE user_id=?1 AND currency=?2"
+  ).bind(userId,currency).first();
+  if (!profileRow) return {profile:null,collections:{},revision:0,updatedAt:null};
+  const profile = await decryptValue(profileRow.profile_ciphertext,profileRow.profile_iv,profileAad(userId,currency),key);
+  const result = await env.FINANCE_DB.prepare(
+    "SELECT collection,record_id,payload_ciphertext,payload_iv FROM finance_records WHERE user_id=?1 AND currency=?2 ORDER BY collection,record_id"
+  ).bind(userId,currency).all();
+  const collections = {};
+  for (const row of result.results || []) {
+    if (!collections[row.collection]) collections[row.collection]=[];
+    const value = await decryptValue(
+      row.payload_ciphertext,row.payload_iv,
+      recordAad(userId,currency,row.collection,row.record_id),key
+    );
+    collections[row.collection].push(value);
+  }
+  return {
+    profile,
+    collections,
+    revision:Number(profileRow.revision)||0,
+    updatedAt:profileRow.updated_at,
+    schemaVersion:Number(profileRow.schema_version)||1
+  };
+}
+async function storeBackup(env,userId,currency,snapshot,key,type) {
+  const backupId = crypto.randomUUID();
+  const payload = {profile:snapshot.profile,collections:snapshot.collections,schemaVersion:snapshot.schemaVersion || 1};
+  const encrypted = await encryptValue(payload,backupAad(userId,currency,backupId),key);
+  const digest = await checksum(payload);
+  await env.FINANCE_DB.prepare(
+    "INSERT INTO finance_backups(backup_id,user_id,currency,backup_type,schema_version,record_count,payload_ciphertext,payload_iv,checksum_sha256,byte_size) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)"
+  ).bind(
+    backupId,userId,currency,type,payload.schemaVersion,
+    Object.values(payload.collections||{}).reduce((sum,rows)=>sum+(Array.isArray(rows)?rows.length:0),0),
+    encrypted.ciphertext,encrypted.iv,digest,encrypted.byteSize
+  ).run();
+  return {backupId,checksum:digest,byteSize:encrypted.byteSize};
+}
+async function maybeCreateDailyBackup(env,userId,currency,snapshot,key) {
+  if (!snapshot.profile) return null;
+  const recent = await env.FINANCE_DB.prepare(
+    "SELECT backup_id FROM finance_backups WHERE user_id=?1 AND currency=?2 AND backup_type='automatic' AND created_at>=datetime('now','-1 day') ORDER BY created_at DESC LIMIT 1"
+  ).bind(userId,currency).first();
+  if (recent) return null;
+  return storeBackup(env,userId,currency,snapshot,key,"automatic");
+}
+async function writeProfile(request,env,identity,currency) {
+  const body = await readJson(request);
+  if (!body.profile || typeof body.profile !== "object" || body.profile.currency !== currency ||
+      !safeId(body.profile.id,180) || !body.collections || typeof body.collections !== "object" ||
+      Array.isArray(body.collections)) {
+    return response({error:"invalid_finance_profile"},400,ALLOWED_ORIGIN);
+  }
+  if (!Number.isInteger(body.expectedRevision) || body.expectedRevision < 0) {
+    return response({error:"revision_required"},428,ALLOWED_ORIGIN);
+  }
+  const names = Object.keys(body.collections);
+  if (names.some(name=>!COLLECTIONS.has(name))) return response({error:"unsupported_collection"},400,ALLOWED_ORIGIN);
+  let total = 0;
+  for (const name of names) {
+    const rows = body.collections[name];
+    if (!Array.isArray(rows)) return response({error:"invalid_collection",collection:name},400,ALLOWED_ORIGIN);
+    total += rows.length;
+    for (const item of rows) {
+      if (!item || typeof item !== "object" || Array.isArray(item) || !safeId(item.id,180)) {
+        return response({error:"invalid_record",collection:name},400,ALLOWED_ORIGIN);
+      }
+    }
+  }
+  if (total > MAX_RECORDS) return response({error:"too_many_records",limit:MAX_RECORDS},413,ALLOWED_ORIGIN);
+  const key = await encryptionKey(env);
+  const userId = identity.userId;
+  const placeholder = await encryptValue({},profileAad(userId,currency),key);
+  await env.FINANCE_DB.prepare(
+    "INSERT OR IGNORE INTO finance_profiles(user_id,currency,profile_id,profile_ciphertext,profile_iv,schema_version,revision) VALUES(?1,?2,?3,?4,?5,1,0)"
+  ).bind(userId,currency,body.profile.id,placeholder.ciphertext,placeholder.iv).run();
+
+  const current = await env.FINANCE_DB.prepare(
+    "SELECT revision FROM finance_profiles WHERE user_id=?1 AND currency=?2"
+  ).bind(userId,currency).first();
+  const currentRevision = Number(current?.revision)||0;
+  if (currentRevision !== body.expectedRevision) {
+    return response({error:"revision_conflict",currentRevision},409,ALLOWED_ORIGIN);
+  }
+  const lockToken = crypto.randomUUID();
+  const lock = await env.FINANCE_DB.prepare(
+    "UPDATE finance_profiles SET lock_token=?1,lock_expires_at=datetime('now','+90 seconds') WHERE user_id=?2 AND currency=?3 AND revision=?4 AND (lock_token IS NULL OR lock_expires_at<=datetime('now')) RETURNING revision"
+  ).bind(lockToken,userId,currency,currentRevision).first();
+  if (!lock) return response({error:"write_in_progress",message:"Another Finance save is in progress. Reload the latest data and retry."},409,ALLOWED_ORIGIN);
+
+  try {
+    const previous = await readProfile(env,userId,currency,key);
+    if (previous.profile) await maybeCreateDailyBackup(env,userId,currency,previous,key);
+    const uploadId = crypto.randomUUID();
+    await env.FINANCE_DB.prepare(
+      "INSERT INTO finance_staging_uploads(upload_id,user_id,currency,expected_revision,lock_token,record_count) VALUES(?1,?2,?3,?4,?5,?6)"
+    ).bind(uploadId,userId,currency,currentRevision,lockToken,total).run();
+
+    const statements = [];
+    for (const collection of names) {
+      for (const record of body.collections[collection]) {
+        const encrypted = await encryptValue(record,recordAad(userId,currency,collection,record.id),key);
+        statements.push(env.FINANCE_DB.prepare(
+          "INSERT INTO finance_record_staging(upload_id,user_id,currency,collection,record_id,payload_ciphertext,payload_iv) VALUES(?1,?2,?3,?4,?5,?6,?7)"
+        ).bind(uploadId,userId,currency,collection,record.id,encrypted.ciphertext,encrypted.iv));
+      }
+    }
+    for (let i=0;i<statements.length;i+=MAX_CHUNK) {
+      await env.FINANCE_DB.batch(statements.slice(i,i+MAX_CHUNK));
+    }
+
+    const encryptedProfile = await encryptValue(body.profile,profileAad(userId,currency),key);
+    const updatedAt = new Date().toISOString();
+    const finalStatements = [
+      env.FINANCE_DB.prepare("DELETE FROM finance_records WHERE user_id=?1 AND currency=?2").bind(userId,currency),
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_records(user_id,currency,collection,record_id,payload_ciphertext,payload_iv,created_at,updated_at) SELECT user_id,currency,collection,record_id,payload_ciphertext,payload_iv,created_at,?2 FROM finance_record_staging WHERE upload_id=?1"
+      ).bind(uploadId,updatedAt),
+      env.FINANCE_DB.prepare(
+        "UPDATE finance_profiles SET profile_id=?1,profile_ciphertext=?2,profile_iv=?3,schema_version=?4,revision=revision+1,lock_token=NULL,lock_expires_at=NULL,updated_at=?5 WHERE user_id=?6 AND currency=?7 AND lock_token=?8"
+      ).bind(body.profile.id,encryptedProfile.ciphertext,encryptedProfile.iv,Number(body.schemaVersion)||1,updatedAt,userId,currency,lockToken),
+      env.FINANCE_DB.prepare("DELETE FROM finance_record_staging WHERE upload_id=?1").bind(uploadId),
+      env.FINANCE_DB.prepare("DELETE FROM finance_staging_uploads WHERE upload_id=?1").bind(uploadId),
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) VALUES(?1,?2,?3,'profile_saved','finance_profile',?4)"
+      ).bind(crypto.randomUUID(),userId,currency,JSON.stringify({records:total,expectedRevision:currentRevision})),
+    ];
+    await env.FINANCE_DB.batch(finalStatements);
+    return response({ok:true,revision:currentRevision+1,recordCount:total,backupCreated:!!previous.profile},200,ALLOWED_ORIGIN);
+  } catch (error) {
+    await env.FINANCE_DB.prepare("DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE lock_token=?1)").bind(lockToken).run().catch(()=>{});
+    await env.FINANCE_DB.prepare("DELETE FROM finance_staging_uploads WHERE lock_token=?1").bind(lockToken).run().catch(()=>{});
+    await env.FINANCE_DB.prepare("UPDATE finance_profiles SET lock_token=NULL,lock_expires_at=NULL WHERE user_id=?1 AND currency=?2 AND lock_token=?3").bind(userId,currency,lockToken).run().catch(()=>{});
+    throw error;
+  }
+}
+async function createManualBackup(env,identity,currency) {
+  const key = await encryptionKey(env);
+  const snapshot = await readProfile(env,identity.userId,currency,key);
+  if (!snapshot.profile) return response({error:"finance_profile_not_found"},404,ALLOWED_ORIGIN);
+  const backup = await storeBackup(env,identity.userId,currency,snapshot,key,"manual");
+  await env.FINANCE_DB.prepare(
+    "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,entity_id,metadata_json) VALUES(?1,?2,?3,'manual_backup_created','finance_backup',?4,?5)"
+  ).bind(crypto.randomUUID(),identity.userId,currency,backup.backupId,JSON.stringify({checksum:backup.checksum,byteSize:backup.byteSize})).run();
+  return response({ok:true,...backup},201,ALLOWED_ORIGIN);
+}
+async function listBackups(env,identity,currency) {
+  const rows = await env.FINANCE_DB.prepare(
+    "SELECT backup_id,backup_type,schema_version,record_count,checksum_sha256,byte_size,created_at FROM finance_backups WHERE user_id=?1 AND currency=?2 ORDER BY created_at DESC LIMIT 50"
+  ).bind(identity.userId,currency).all();
+  return response({backups:rows.results||[]},200,ALLOWED_ORIGIN);
+}
+async function readBackup(env,identity,currency,backupId) {
+  const row = await env.FINANCE_DB.prepare(
+    "SELECT backup_id,payload_ciphertext,payload_iv,checksum_sha256,record_count,created_at FROM finance_backups WHERE backup_id=?1 AND user_id=?2 AND currency=?3"
+  ).bind(backupId,identity.userId,currency).first();
+  if (!row) return response({error:"backup_not_found"},404,ALLOWED_ORIGIN);
+  const key = await encryptionKey(env);
+  const snapshot = await decryptValue(row.payload_ciphertext,row.payload_iv,backupAad(identity.userId,currency,backupId),key);
+  if (await checksum(snapshot) !== row.checksum_sha256) return response({error:"backup_integrity_failed"},500,ALLOWED_ORIGIN);
+  return response({backupId,createdAt:row.created_at,checksum:row.checksum_sha256,snapshot},200,ALLOWED_ORIGIN);
+}
+async function status(env,identity,currency) {
+  const profile = await env.FINANCE_DB.prepare(
+    "SELECT revision,updated_at FROM finance_profiles WHERE user_id=?1 AND currency=?2"
+  ).bind(identity.userId,currency).first();
+  const records = await env.FINANCE_DB.prepare(
+    "SELECT count(*) AS count FROM finance_records WHERE user_id=?1 AND currency=?2"
+  ).bind(identity.userId,currency).first();
+  const latest = await env.FINANCE_DB.prepare(
+    "SELECT created_at,backup_type FROM finance_backups WHERE user_id=?1 AND currency=?2 ORDER BY created_at DESC LIMIT 1"
+  ).bind(identity.userId,currency).first();
+  return response({saved:!!profile,revision:Number(profile?.revision)||0,recordCount:Number(records?.count)||0,updatedAt:profile?.updated_at||null,lastBackup:latest||null},200,ALLOWED_ORIGIN);
+}
+async function route(request,env) {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (request.method === "OPTIONS") {
+    if (origin !== ALLOWED_ORIGIN) return new Response(null,{status:403});
+    return response({},204,origin);
+  }
+  if (origin && origin !== ALLOWED_ORIGIN) return response({error:"origin_not_allowed"},403,null);
+  const path = url.pathname.replace(/\/+$/,"") || "/";
+  if (path === "/health" && request.method === "GET") {
+    try {
+      await env.FINANCE_DB.prepare("SELECT 1").first();
+      return response({ok:true,service:"SOUTHSTABR Finance API",database:"connected",region:"ENAM"},200,origin);
+    } catch {
+      return response({ok:false,service:"SOUTHSTABR Finance API",database:"unavailable"},503,origin);
+    }
+  }
+  if (!path.startsWith("/v1/finance/")) return response({error:"not_found"},404,origin);
+  const identity = await authenticate(request,env);
+  if (!identity) return response({error:"unauthorized"},401,origin);
+  const currency = getCurrency(request);
+  if (!currency) return response({error:"unsupported_currency"},400,origin);
+  if (path === "/v1/finance/profile" && request.method === "GET") {
+    const snapshot = await readProfile(env,identity.userId,currency,await encryptionKey(env));
+    return response(snapshot,200,origin);
+  }
+  if (path === "/v1/finance/profile" && request.method === "PUT") {
+    return writeProfile(request,env,identity,currency);
+  }
+  if (path === "/v1/finance/status" && request.method === "GET") {
+    return status(env,identity,currency);
+  }
+  if (path === "/v1/finance/backups" && request.method === "GET") {
+    return listBackups(env,identity,currency);
+  }
+  if (path === "/v1/finance/backups" && request.method === "POST") {
+    return createManualBackup(env,identity,currency);
+  }
+  const backupMatch = /^\/v1\/finance\/backups\/([a-f0-9-]{36})$/.exec(path);
+  if (backupMatch && request.method === "GET") return readBackup(env,identity,currency,backupMatch[1]);
+  return response({error:"not_found"},404,origin);
+}
+export default {
+  async fetch(request,env) {
+    try {
+      return await route(request,env);
+    } catch (error) {
+      const status = Number(error?.status) >= 400 && Number(error?.status) <= 599 ? Number(error.status) : 500;
+      return response({error:status===500?"finance_service_error":"request_error",message:status===500?"The Finance service could not complete this request.":error.message},status,request.headers.get("origin"));
+    }
+  }
+};
