@@ -98,6 +98,17 @@ test("Finance locks its in-memory workspace immediately when the HUB session cha
   assert.match(source, /window\.addEventListener\("storage"/);
 });
 
+test("Finance uses 120-second signed-token renewal instead of repeated HUB identity polling", async () => {
+  const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
+  assert.match(source, /function scheduleTokenRefresh\(\)/);
+  assert.match(source, /activeTokenExpiresAt-Date\.now\(\)-30000/);
+  assert.match(source, /await getHubToken\(true\)/);
+  assert.match(source, /activeTokenExpiresAt=Date\.parse\(data\.expiresAt\)\|\|Date\.now\(\)\+120000/);
+  assert.doesNotMatch(source, /fetch\(HUB_API_URL\+"\/auth\/me"/);
+  assert.doesNotMatch(source, /setInterval\(check,30000\)/);
+  assert.match(source, /response\.status===401\|\|response\.status===403/);
+});
+
 test("local Finance development explicitly passes the HUB membership gate", async () => {
   const source = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
   assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
