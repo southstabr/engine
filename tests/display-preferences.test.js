@@ -5,6 +5,7 @@ import {
   readDisplayPreferences,
   setDisplayPreference
 } from "../src/app/settings/display-preferences.js";
+import { initialiseReadabilityControls } from "../src/app/accessibility/readability.js";
 
 class MemoryStorage {
   values = new Map();
@@ -115,6 +116,41 @@ test("the MONETA device-theme option clears the shared override without losing i
     assert.equal(storage.getItem("southstar.moneta.display.theme.v2"), "system");
     assert.equal(root.documentElement.dataset.theme, "light");
     assert.equal(readDisplayPreferences(storage).theme, "system");
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
+});
+
+test("Finance applies shared theme changes received from another same-origin tab", () => {
+  const storage = new MemoryStorage();
+  const listeners = new Map();
+  const root = {
+    documentElement: { dataset: {} },
+    defaultView: {
+      localStorage: storage,
+      addEventListener: (name, callback) => listeners.set(name, callback),
+      removeEventListener: name => listeners.delete(name)
+    },
+    querySelector: () => null
+  };
+  const originalWindow = globalThis.window;
+  let theme = "light";
+  globalThis.window = {
+    SouthstarPreferences: {
+      read: () => ({ language: "en-CA", theme }),
+      write: () => true,
+      notify: () => true
+    }
+  };
+  try {
+    const dispose = initialiseReadabilityControls(root);
+    assert.equal(root.documentElement.dataset.theme, "light");
+    theme = "dark";
+    listeners.get("storage")?.({ key: "southstar.preferences.pulse.v1" });
+    assert.equal(root.documentElement.dataset.theme, "dark");
+    dispose();
+    assert.equal(listeners.has("storage"), false);
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
