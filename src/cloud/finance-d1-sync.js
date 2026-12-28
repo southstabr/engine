@@ -366,7 +366,11 @@ async function persistProfile(profile,profileIndex,sourceStore) {
   if(expected!==actual)throw new Error("Finance verification checksum did not match. The previous copy was preserved.");
   remoteRevision.set(currency,verified.revision);
   if(!revision){
-    await financeRequest("/v1/finance/backups?currency="+encodeURIComponent(currency),{method:"POST"});
+    const backupOperationId=await checksum({userId:signedInUserId,currency,revision:written.revision,kind:"initial-backup"});
+    await financeRequest("/v1/finance/backups?currency="+encodeURIComponent(currency),{
+      method:"POST",
+      headers:{"Idempotency-Key":backupOperationId}
+    });
   }
   return written;
 }
