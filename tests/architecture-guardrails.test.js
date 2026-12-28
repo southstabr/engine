@@ -109,6 +109,21 @@ test("Finance uses 120-second signed-token renewal instead of repeated HUB ident
   assert.match(source, /response\.status===401\|\|response\.status===403/);
 });
 
+test("Finance obtains one bounded HUB token for the initial access and D1 session", async () => {
+  const gate = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
+  const page = await readFile(path.join(sourceRoot, "../index.html"), "utf8");
+  const sync = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
+  assert.match(gate, /fetch\(HUB_API_URL\+"\/finance\/token"/);
+  assert.doesNotMatch(gate, /\/access\/check/);
+  assert.match(gate, /const delays=\[0,500,1500\]/);
+  assert.doesNotMatch(gate, /for\(;;\)/);
+  assert.match(gate, /return decision/);
+  assert.match(page, /initializeFinanceD1Sync\(membership===true\?null:membership\)/);
+  assert.match(sync, /export async function initializeFinanceD1Sync\(bootstrapToken=null\)/);
+  assert.match(sync, /activeToken=bootstrapToken\.token/);
+  assert.match(sync, /await getHubToken\(true\)/);
+});
+
 test("local Finance development explicitly passes the HUB membership gate", async () => {
   const source = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
   assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
