@@ -13,7 +13,7 @@ test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 stora
   assert.match(page, /Finance · Personal finance/);
   assert.match(page, /bank-shell\.css/);
   assert.match(page, /requireHubMembership/);
-  assert.match(page, /membershipAllowed===true/);
+  assert.match(page, /membership===true\|\|membership\?\.authorized===true/);
   assert.equal(page.includes("membershipAllowed!==true)return"), false);
   assert.match(page, /src\/hub-access\.js/);
   assert.match(page, /initializeFinanceD1Sync/);
