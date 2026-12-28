@@ -62,3 +62,60 @@ test("unsupported display values cannot be persisted", () => {
     theme: "light", textSize: "normal", density: "comfortable", motion: "system"
   });
 });
+
+test("the shared SOUTHSTABR theme cookie overrides stale local values and receives MONETA changes", () => {
+  const storage = new MemoryStorage();
+  storage.setItem("southstar.moneta.display.theme.v2", "dark");
+  const originalWindow = globalThis.window;
+  let theme = "light";
+  let notifications = 0;
+  globalThis.window = {
+    SouthstarPreferences: {
+      read: () => ({ language: "en-CA", theme }),
+      write: patch => {
+        theme = patch.clearTheme ? null : patch.theme;
+        return true;
+      },
+      notify: () => { notifications += 1; return true; }
+    }
+  };
+  try {
+    assert.equal(readDisplayPreferences(storage).theme, "light");
+    const root = createRoot();
+    setDisplayPreference("theme", "dark", { storage, root });
+    assert.equal(theme, "dark");
+    assert.equal(storage.getItem("southstar.moneta.display.theme.v2"), null);
+    assert.equal(root.documentElement.dataset.theme, "dark");
+    assert.equal(notifications, 1);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
+});
+
+test("the MONETA device-theme option clears the shared override without losing its local choice", () => {
+  const storage = new MemoryStorage();
+  const originalWindow = globalThis.window;
+  let theme = "dark";
+  globalThis.window = {
+    SouthstarPreferences: {
+      read: () => ({ language: "en-CA", theme }),
+      write: patch => {
+        theme = patch.clearTheme ? null : patch.theme;
+        return true;
+      },
+      notify: () => true
+    }
+  };
+  try {
+    const root = createRoot();
+    setDisplayPreference("theme", "system", { storage, root });
+    assert.equal(theme, null);
+    assert.equal(storage.getItem("southstar.moneta.display.theme.v2"), "system");
+    assert.equal(root.documentElement.dataset.theme, "light");
+    assert.equal(readDisplayPreferences(storage).theme, "system");
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
+});
