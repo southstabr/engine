@@ -6,7 +6,7 @@ This Worker is the application API for Finance personal records. It uses the `so
 
 - Neon stores account identity, credentials, sessions, subscriptions and central product access only.
 - Finance records and encrypted recovery snapshots are stored in Cloudflare D1.
-- The Worker accepts only short-lived HUB-signed tokens for the `finance:readwrite` audience.
+- The Worker accepts 120-second HS256 HUB-signed tokens for the `finance:readwrite` audience and verifies them locally. Legacy opaque tokens use the temporary HUB introspection path during rollout.
 - The browser must never send a claimed `user_id`; the Worker takes it only from the verified token.
 - Individual profile records and backup snapshots are encrypted with AES-256-GCM before D1 persistence.
 - The dicionary application is intentionally not connected to this Worker or D1.
@@ -25,7 +25,7 @@ This Worker is the application API for Finance personal records. It uses the `so
 ## Required bindings and secrets
 
 - D1 binding: `FINANCE_DB`.
-- `AUTH_TOKEN_SECRET`: shared only with the Neon HUB Function. Used to verify short-lived signed Finance tokens.
+- `AUTH_TOKEN_SECRET`: shared only with the Neon HUB Function. Used to verify 120-second signed Finance tokens locally. The revocation and entitlement propagation window is bounded by token expiry.
 - `FINANCE_DATA_ENCRYPTION_KEY`: 32-byte base64url key used for AES-256-GCM encryption at rest.
 
 The worker is published at `https://finance-api.southstabr-api.workers.dev`.
