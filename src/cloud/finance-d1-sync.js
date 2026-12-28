@@ -369,7 +369,7 @@ async function persistProfile(profile,profileIndex,sourceStore) {
     const backupOperationId=await checksum({userId:signedInUserId,currency,revision:written.revision,kind:"initial-backup"});
     await financeRequest("/v1/finance/backups?currency="+encodeURIComponent(currency),{
       method:"POST",
-      headers:{"Idempotency-Key":backupOperationId}
+      headers:{"X-Request-ID":backupOperationId}
     });
   }
   return written;
