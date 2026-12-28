@@ -1,0 +1,374 @@
+import { blankState, STORAGE_KEY } from "../moneta/core.js";
+import {
+  loadProfileIndex,
+  loadProfileState,
+  PROFILE_INDEX_KEY,
+  PROFILE_DATA_PREFIX,
+  CURRENCY_PROFILES
+} from "../moneta/profiles.js";
+
+const HUB_API_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
+const FINANCE_API_URL = "https://finance-api.southstabr-api.workers.dev";
+const CURRENCIES = Object.freeze(["BRL","CAD"]);
+const COLLECTIONS = Object.freeze(Object.keys(blankState("BRL")).filter(key => Array.isArray(blankState("BRL")[key])));
+const LOCAL_FINANCE_KEYS = Object.freeze([
+  STORAGE_KEY,
+  "financial-power.v1",
+  "financial-power.active-profile.v1",
+  "financial-power.recovery-backup.v1",
+  "financial-power.recovery-backup.v1.BRL",
+  "financial-power.recovery-backup.v1.CAD",
+  "porquinho.financeiro.v4",
+  "porquinho.financeiro.v3",
+  "porquinho.financeiro.v2",
+  "porquinho.financeiro.v1"
+]);
+const MEMORY_INDEX_KEY = PROFILE_INDEX_KEY;
+let storage = null;
+let remoteRevision = new Map();
+let syncState = "connecting";
+let syncError = "";
+let syncTimer = null;
+let syncRunning = false;
+let syncRequested = false;
+let lastSyncAt = null;
+let signedInUserId = null;
+let activeToken = null;
+let activeTokenExpiresAt = 0;
+
+class FinanceMemoryStorage {
+  constructor(seed = []) {
+    this.values = new Map(seed);
+  }
+  getItem(key) {
+    return this.values.has(String(key)) ? this.values.get(String(key)) : null;
+  }
+  setItem(key,value) {
+    this.values.set(String(key),String(value));
+  }
+  removeItem(key) {
+    this.values.delete(String(key));
+  }
+  key(index) {
+    return [...this.values.keys()][index] ?? null;
+  }
+  get length() {
+    return this.values.size;
+  }
+  keys() {
+    return [...this.values.keys()];
+  }
+}
+function publishState(extra = {}) {
+  if (typeof window === "undefined") return;
+  window.__FINANCE_STORAGE_STATE__ = {
+    mode: "cloudflare-d1",
+    state: syncState,
+    savedAt: lastSyncAt,
+    error: syncError || null,
+    userId: signedInUserId,
+    ...extra
+  };
+  window.dispatchEvent(new CustomEvent("finance:sync-state", { detail: window.__FINANCE_STORAGE_STATE__ }));
+}
+function showMigrationDecision(localIndex,localStore) {
+  return new Promise(resolve => {
+    const overlay=document.createElement("div");
+    overlay.className="finance-migration-overlay";
+    overlay.setAttribute("role","presentation");
+    overlay.innerHTML=`
+      <section class="finance-migration-panel" role="dialog" aria-modal="true" aria-labelledby="finance-migration-title">
+        <p class="eyebrow">FINANCE / SECURE STORAGE</p>
+        <h1 id="finance-migration-title">Move your existing records to your account?</h1>
+        <p>We found financial records in this browser. They are not yet linked to the account you are signed in with.</p>
+        <p>Importing will encrypt them and save them to your private Cloudflare Finance database. We will verify the saved copy and create a backup before removing the browser copy.</p>
+        <p class="finance-migration-note">Only continue if these records belong to the account currently signed in. The same browser may be used by more than one person.</p>
+        <div class="finance-migration-actions">
+          <button type="button" data-migrate="later" class="secondary">Not now</button>
+          <button type="button" data-migrate="import" class="primary">Import into this account</button>
+        </div>
+      </section>`;
+    const style=document.createElement("style");
+    style.dataset.financeMigrationStyle="true";
+    style.textContent=`
+      .finance-migration-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:22px;background:rgba(0,0,0,.72);backdrop-filter:blur(8px)}
+      .finance-migration-panel{width:min(100%,560px);padding:clamp(24px,5vw,42px);border:1px solid rgba(255,255,255,.16);background:#101512;color:#edf2ee;box-shadow:0 30px 100px rgba(0,0,0,.4)}
+      .finance-migration-panel .eyebrow{font:10px ui-monospace,monospace;letter-spacing:.14em;color:#9caea1}
+      .finance-migration-panel h1{margin:20px 0 14px;font-size:clamp(25px,4vw,36px);font-weight:600;letter-spacing:-.05em;line-height:1.1}
+      .finance-migration-panel p{font-size:13px;line-height:1.75;color:#b9c4bc}
+      .finance-migration-panel .finance-migration-note{padding:12px 14px;border-left:2px solid #b49b6b;background:rgba(180,155,107,.08);color:#d9d0bd}
+      .finance-migration-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:26px}
+      .finance-migration-actions button{min-height:44px;padding:0 17px;border:1px solid rgba(255,255,255,.24);background:transparent;color:#eef3ef;font:600 12px system-ui;cursor:pointer}
+      .finance-migration-actions .primary{background:#e7eee8;color:#101512;border-color:#e7eee8}
+      .finance-migration-actions button:focus-visible{outline:2px solid #c4d3c8;outline-offset:3px}
+    `;
+    document.head.append(style);
+    document.body.append(overlay);
+    overlay.addEventListener("click",event=>{
+      const button=event.target.closest("[data-migrate]");
+      if(!button)return;
+      const decision=button.dataset.migrate;
+      overlay.remove();
+      style.remove();
+      resolve(decision);
+    });
+  });
+}
+function collectLegacyLocalStorage() {
+  const entries=[];
+  try {
+    const index=localStorage.getItem(PROFILE_INDEX_KEY);
+    if(index)entries.push([PROFILE_INDEX_KEY,index]);
+    for(let i=0;i<localStorage.length;i+=1){
+      const key=localStorage.key(i);
+      if(key?.startsWith(PROFILE_DATA_PREFIX)){
+        const value=localStorage.getItem(key);
+        if(value!==null)entries.push([key,value]);
+      }
+    }
+    const legacy=localStorage.getItem(STORAGE_KEY);
+    if(legacy!==null)entries.push([STORAGE_KEY,legacy]);
+  } catch {
+    return {store:new FinanceMemoryStorage(),hasData:false};
+  }
+  return {store:new FinanceMemoryStorage(entries),hasData:entries.length>0};
+}
+function removeMigratedLocalFinanceData() {
+  try {
+    for(const key of LOCAL_FINANCE_KEYS)localStorage.removeItem(key);
+    for(let i=localStorage.length-1;i>=0;i-=1){
+      const key=localStorage.key(i);
+      if(key?.startsWith(PROFILE_DATA_PREFIX))localStorage.removeItem(key);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+function snapshotForProfile(profile,profileIndex,sourceStore) {
+  const raw=sourceStore.getItem(PROFILE_DATA_PREFIX+profile.id);
+  let state;
+  if(raw===null)state=blankState(profile.currency);
+  else state=JSON.parse(raw);
+  const collections={};
+  for(const name of COLLECTIONS)collections[name]=Array.isArray(state[name])?state[name]:[];
+  return {
+    profile:{...profile,localOnly:false,activeProfileId:profileIndex.activeProfileId},
+    collections,
+    schemaVersion:Number(state.version)||2
+  };
+}
+async function getHubToken(force=false) {
+  if(!force&&activeToken&&Date.now()<activeTokenExpiresAt-30000)return activeToken;
+  const response=await fetch(HUB_API_URL+"/finance/token",{
+    method:"POST",
+    credentials:"include",
+    cache:"no-store",
+    headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
+    body:"{}"
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||typeof data.token!=="string"||typeof data.userId!=="string") {
+    const error=new Error(data.message||"The HUB could not confirm Finance access.");
+    error.status=response.status;
+    throw error;
+  }
+  activeToken=data.token;
+  signedInUserId=data.userId;
+  activeTokenExpiresAt=Date.parse(data.expiresAt)||Date.now()+240000;
+  return activeToken;
+}
+async function financeRequest(path,options={}) {
+  const token=await getHubToken();
+  const headers=new Headers(options.headers||{});
+  headers.set("Authorization","Bearer "+token);
+  headers.set("Cache-Control","no-store");
+  if(options.body!==undefined)headers.set("Content-Type","application/json");
+  let response=await fetch(FINANCE_API_URL+path,{...options,headers,credentials:"omit",cache:"no-store"});
+  if(response.status===401){
+    activeToken=null;
+    const fresh=await getHubToken(true);
+    headers.set("Authorization","Bearer "+fresh);
+    response=await fetch(FINANCE_API_URL+path,{...options,headers,credentials:"omit",cache:"no-store"});
+  }
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok){
+    const error=new Error(data.message||data.error||"Finance could not save the current records.");
+    error.status=response.status;
+    error.code=data.error;
+    error.currentRevision=data.currentRevision;
+    throw error;
+  }
+  return data;
+}
+async function readRemoteProfile(currency) {
+  return financeRequest("/v1/finance/profile?currency="+encodeURIComponent(currency),{method:"GET"});
+}
+function indexFromRemote(remoteRows) {
+  const profiles=[];
+  let activeProfileId=null;
+  let newest=0;
+  for(const {currency,snapshot} of remoteRows){
+    if(!snapshot?.profile)continue;
+    const descriptor={...snapshot.profile,localOnly:false};
+    profiles.push(descriptor);
+    const updated=Date.parse(snapshot.updatedAt||"")||0;
+    if(descriptor.activeProfileId&&updated>=newest){
+      newest=updated;
+      activeProfileId=descriptor.activeProfileId;
+    }
+  }
+  if(!profiles.length)return null;
+  if(!activeProfileId||!profiles.some(p=>p.id===activeProfileId))activeProfileId=profiles[0].id;
+  return {version:2,activeProfileId,profiles,createdAt:new Date().toISOString()};
+}
+function hydrateMemoryFromRemote(remoteRows) {
+  const next=new FinanceMemoryStorage();
+  for(const {currency,snapshot} of remoteRows){
+    if(!snapshot?.profile)continue;
+    const descriptor={...snapshot.profile,localOnly:false};
+    const state=blankState(currency);
+    state.version=2;
+    state.currency=currency;
+    for(const name of COLLECTIONS)state[name]=Array.isArray(snapshot.collections?.[name])?snapshot.collections[name]:[];
+    next.setItem(PROFILE_DATA_PREFIX+descriptor.id,JSON.stringify(state));
+  }
+  const index=indexFromRemote(remoteRows);
+  if(index)next.setItem(PROFILE_INDEX_KEY,JSON.stringify(index));
+  return {store:next,index};
+}
+async function checksum(value) {
+  const bytes=new TextEncoder().encode(JSON.stringify(value));
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(digest)].map(v=>v.toString(16).padStart(2,"0")).join("");
+}
+async function persistProfile(profile,profileIndex,sourceStore) {
+  const snapshot=snapshotForProfile(profile,profileIndex,sourceStore);
+  const currency=profile.currency;
+  const revision=remoteRevision.get(currency)??0;
+  const written=await financeRequest("/v1/finance/profile?currency="+encodeURIComponent(currency),{
+    method:"PUT",
+    body:JSON.stringify({...snapshot,expectedRevision:revision})
+  });
+  const verified=await readRemoteProfile(currency);
+  if(!verified.profile||verified.revision!==written.revision){
+    throw new Error("The saved Finance copy could not be verified. Browser data was not removed.");
+  }
+  const expected=await checksum(snapshot);
+  const actual=await checksum({
+    profile:{...verified.profile,localOnly:false},
+    collections:verified.collections,
+    schemaVersion:verified.schemaVersion
+  });
+  if(expected!==actual)throw new Error("Finance verification checksum did not match. The previous copy was preserved.");
+  remoteRevision.set(currency,verified.revision);
+  if(!revision){
+    await financeRequest("/v1/finance/backups?currency="+encodeURIComponent(currency),{method:"POST"});
+  }
+  return written;
+}
+async function readAllRemote() {
+  const rows=[];
+  for(const currency of CURRENCIES){
+    const snapshot=await readRemoteProfile(currency);
+    remoteRevision.set(currency,Number(snapshot.revision)||0);
+    rows.push({currency,snapshot});
+  }
+  return rows;
+}
+async function importLegacyLocalData(local) {
+  const localIndex=loadProfileIndex(local.store);
+  if(!local.hasData){
+    const fresh=new FinanceMemoryStorage();
+    const index=loadProfileIndex(fresh);
+    const profileIndex={...index,profiles:index.profiles.map(p=>({...p,localOnly:false}))};
+    fresh.setItem(PROFILE_INDEX_KEY,JSON.stringify(profileIndex));
+    const profile=profileIndex.profiles[0];
+    const state=loadProfileState(profile,fresh);
+    fresh.setItem(PROFILE_DATA_PREFIX+profile.id,JSON.stringify(state));
+    await persistProfile(profile,profileIndex,fresh);
+    return {store:fresh,imported:false};
+  }
+  const decision=await showMigrationDecision(localIndex,local.store);
+  if(decision!=="import")throw new Error("Your previous Finance records remain untouched in this browser. Import them to continue using this account.");
+  const prepared=new FinanceMemoryStorage();
+  const profiles=localIndex.profiles.map(p=>({...p,localOnly:false}));
+  const index={...localIndex,profiles};
+  prepared.setItem(PROFILE_INDEX_KEY,JSON.stringify(index));
+  for(const profile of profiles){
+    const state=loadProfileState({...profile,localOnly:true},local.store);
+    prepared.setItem(PROFILE_DATA_PREFIX+profile.id,JSON.stringify(state));
+  }
+  for(const profile of profiles)await persistProfile(profile,index,prepared);
+  const readback=await readAllRemote();
+  const rebuilt=hydrateMemoryFromRemote(readback);
+  if(!rebuilt.index||rebuilt.index.profiles.length!==profiles.length)throw new Error("The migrated Finance profiles could not be verified.");
+  if(!removeMigratedLocalFinanceData())throw new Error("Finance was saved remotely, but browser-only legacy records could not be cleared safely. They remain available for recovery.");
+  return {store:rebuilt.store,imported:true};
+}
+async function syncNow() {
+  if(syncRunning){syncRequested=true;return;}
+  syncRunning=true;
+  try{
+    const rawIndex=storage.getItem(PROFILE_INDEX_KEY);
+    if(!rawIndex)return;
+    const index=JSON.parse(rawIndex);
+    for(const profile of index.profiles){
+      await persistProfile(profile,index,storage);
+    }
+    syncState="saved";
+    syncError="";
+    lastSyncAt=new Date().toISOString();
+    publishState();
+  }catch(error){
+    syncState=error.status===409?"conflict":"pending";
+    syncError=String(error.message||error);
+    publishState();
+  }finally{
+    syncRunning=false;
+    if(syncRequested){syncRequested=false;void syncNow();}
+  }
+}
+function scheduleSync() {
+  if(syncTimer)clearTimeout(syncTimer);
+  syncState="pending";
+  publishState();
+  syncTimer=setTimeout(()=>void syncNow(),900);
+}
+export async function initializeFinanceD1Sync() {
+  syncState="connecting";
+  publishState();
+  await getHubToken(true);
+  const remote=await readAllRemote();
+  const remoteHasData=remote.some(item=>Boolean(item.snapshot.profile));
+  let initial;
+  if(remoteHasData){
+    const hydrated=hydrateMemoryFromRemote(remote);
+    initial=hydrated;
+    if(!hydrated.index)throw new Error("The Finance database returned an invalid profile set.");
+  }else{
+    initial=await importLegacyLocalData(collectLegacyLocalStorage());
+  }
+  storage=initial.store;
+  globalThis.__FINANCE_REMOTE_STORAGE__=storage;
+  window.__FINANCE_STORAGE_STATE__={mode:"cloudflare-d1",state:"saved",savedAt:lastSyncAt,error:null,userId:signedInUserId};
+  window.addEventListener("moneta:local-change",scheduleSync);
+  window.addEventListener("online",()=>void syncNow());
+  window.addEventListener("finance:force-sync",()=>void syncNow());
+  window.addEventListener("beforeunload",event=>{
+    if(syncState==="pending"||syncState==="conflict"){
+      event.preventDefault();
+      event.returnValue="";
+    }
+  });
+  if(initial.imported){
+    syncState="saved";
+    lastSyncAt=new Date().toISOString();
+    publishState({importedFromBrowser:true});
+  }else{
+    syncState="saved";
+    lastSyncAt=new Date().toISOString();
+    publishState();
+  }
+  return {mode:"cloudflare-d1",userId:signedInUserId,profiles:remoteHasData?remote.filter(r=>r.snapshot.profile).length:1};
+}
