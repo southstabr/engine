@@ -1,7 +1,6 @@
 const HUB_API_URL="https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const HUB_SITE_ORIGIN="https://southstabr.github.io";
 const PRODUCT_CODE="FINANCE";
-let checkRunning=false;
 let accessLocked=false;
 
 const styles=`
@@ -158,27 +157,8 @@ async function requireHubMembership(){
   await new Promise(()=>{});
  }
  setConnectionNotice("");
- let retryDelay=3000;
- const recheck=async()=>{
-  if(checkRunning||accessLocked||document.visibilityState==="hidden")return;
-  checkRunning=true;
-  try{
-   const next=await requestHubDecision();
-   if(next.authorized!==true){denyAndRedirect(next);return;}
-   retryDelay=3000;
-   setConnectionNotice("SOUTHSTAR HUB connection restored.","reconnected");
-   window.setTimeout(()=>setConnectionNotice(""),3500);
-  }catch{
-   setConnectionNotice("Connection to SOUTHSTAR HUB is interrupted. Finance remains open while the service retries; the session has not been revoked.");
-   if(!accessLocked){
-    const wait=retryDelay;
-    retryDelay=Math.min(60000,retryDelay*2);
-    window.setTimeout(()=>void recheck(),wait);
-   }
-  }finally{checkRunning=false;}
- };
- window.setInterval(()=>void recheck(),60000);
- window.addEventListener("focus",()=>void recheck());
- document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void recheck();});
+ // Subsequent entitlement checks are performed when the 120-second signed
+ // Finance token is renewed. Do not run a second independent HUB poll here.
+ return true;
 }
 export { requireHubMembership };
