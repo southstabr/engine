@@ -8,12 +8,15 @@ const shell = await readFile(new URL("../src/bank-shell.css", import.meta.url), 
 const app = await readFile(new URL("../src/moneta/app.js", import.meta.url), "utf8");
 const views = await readFile(new URL("../src/moneta/views.js", import.meta.url), "utf8");
 
-test("MONETA starts only after SOUTHSTAR HUB membership is checked", () => {
+test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 storage are confirmed", () => {
   assert.match(page, /<html lang="en-CA">/);
-  assert.match(page, /MONETA · Personal finance/);
+  assert.match(page, /Finance · Personal finance/);
   assert.match(page, /bank-shell\.css/);
   assert.match(page, /requireHubMembership/);
+  assert.match(page, /membershipAllowed!==true/);
   assert.match(page, /src\/hub-access\.js/);
+  assert.match(page, /initializeFinanceD1Sync/);
+  assert.ok(page.indexOf("initializeFinanceD1Sync()") < page.indexOf("import(\".\/src\/moneta\/app.js\")"), "Finance starts only after D1 storage is ready");
   assert.match(page, /src\/moneta\/app\.js/);
   assert.doesNotMatch(page, /supabase|firebase/i);
 });
