@@ -332,15 +332,49 @@ async function writeProfile(request,env,identity,currency) {
     throw error;
   }
 }
-async function createManualBackup(env,identity,currency) {
-  const key = await encryptionKey(env);
-  const snapshot = await readProfile(env,identity.userId,currency,key);
-  if (!snapshot.profile) return response({error:"finance_profile_not_found"},404,ALLOWED_ORIGIN);
-  const backup = await storeBackup(env,identity.userId,currency,snapshot,key,"manual");
-  await env.FINANCE_DB.prepare(
-    "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,entity_id,metadata_json) VALUES(?1,?2,?3,'manual_backup_created','finance_backup',?4,?5)"
-  ).bind(crypto.randomUUID(),identity.userId,currency,backup.backupId,JSON.stringify({checksum:backup.checksum,byteSize:backup.byteSize})).run();
-  return response({ok:true,...backup},201,ALLOWED_ORIGIN);
+async function createManualBackup(request,env,identity,currency) {
+  const operationId=request.headers.get("Idempotency-Key")||"";
+  if(!/^[a-f0-9]{64}$/.test(operationId))return response({error:"idempotency_key_required"},428,ALLOWED_ORIGIN);
+  const prior=await env.FINANCE_DB.prepare(
+    "SELECT operation_type,result_json FROM finance_sync_operations WHERE user_id=?1 AND operation_id=?2 AND currency=?3"
+  ).bind(identity.userId,operationId,currency).first();
+  if(prior){
+    if(prior.operation_type!=="manual_backup")return response({error:"idempotency_key_conflict"},409,ALLOWED_ORIGIN);
+    try{return response(JSON.parse(prior.result_json),200,ALLOWED_ORIGIN);}
+    catch{return response({error:"idempotency_result_invalid"},500,ALLOWED_ORIGIN);}
+  }
+  const key=await encryptionKey(env);
+  const snapshot=await readProfile(env,identity.userId,currency,key);
+  if(!snapshot.profile)return response({error:"finance_profile_not_found"},404,ALLOWED_ORIGIN);
+  const backupId=crypto.randomUUID();
+  const payload={profile:snapshot.profile,collections:snapshot.collections,schemaVersion:snapshot.schemaVersion||1};
+  const encrypted=await encryptValue(payload,backupAad(identity.userId,currency,backupId),key);
+  const digestValue=await checksum(payload);
+  const recordCount=Object.values(payload.collections||{}).reduce((sum,rows)=>sum+(Array.isArray(rows)?rows.length:0),0);
+  const backup={backupId,checksum:digestValue,byteSize:encrypted.byteSize};
+  const result={ok:true,...backup};
+  try{
+    await env.FINANCE_DB.batch([
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_backups(backup_id,user_id,currency,backup_type,schema_version,record_count,payload_ciphertext,payload_iv,checksum_sha256,byte_size) VALUES(?1,?2,?3,'manual',?4,?5,?6,?7,?8,?9)"
+      ).bind(backupId,identity.userId,currency,payload.schemaVersion,recordCount,encrypted.ciphertext,encrypted.iv,digestValue,encrypted.byteSize),
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,entity_id,metadata_json) VALUES(?1,?2,?3,'manual_backup_created','finance_backup',?4,?5)"
+      ).bind(crypto.randomUUID(),identity.userId,currency,backupId,JSON.stringify({checksum:digestValue,byteSize:encrypted.byteSize})),
+      env.FINANCE_DB.prepare(
+        "INSERT INTO finance_sync_operations(user_id,operation_id,currency,operation_type,result_json) VALUES(?1,?2,?3,'manual_backup',?4)"
+      ).bind(identity.userId,operationId,currency,JSON.stringify(result))
+    ]);
+    return response(result,201,ALLOWED_ORIGIN);
+  }catch(error){
+    const committed=await env.FINANCE_DB.prepare(
+      "SELECT operation_type,result_json FROM finance_sync_operations WHERE user_id=?1 AND operation_id=?2 AND currency=?3"
+    ).bind(identity.userId,operationId,currency).first().catch(()=>null);
+    if(committed?.operation_type==="manual_backup"){
+      try{return response(JSON.parse(committed.result_json),200,ALLOWED_ORIGIN);}catch{}
+    }
+    throw error;
+  }
 }
 async function listBackups(env,identity,currency) {
   const rows = await env.FINANCE_DB.prepare(
@@ -532,7 +566,7 @@ async function route(request,env) {
     return listBackups(env,identity,currency);
   }
   if (path === "/v1/finance/backups" && request.method === "POST") {
-    return createManualBackup(env,identity,currency);
+    return createManualBackup(request,env,identity,currency);
   }
   const backupMatch = /^\/v1\/finance\/backups\/([a-f0-9-]{36})$/.exec(path);
   if (backupMatch && request.method === "GET") return readBackup(env,identity,currency,backupMatch[1]);
