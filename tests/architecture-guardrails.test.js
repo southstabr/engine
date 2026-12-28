@@ -122,6 +122,8 @@ test("Finance Worker validates short-lived HUB-signed JWTs locally without a Neo
   assert.match(source, /claims\.aud!=="southstabr-finance"/);
   assert.match(source, /claims\.scope!=="finance:readwrite"/);
   assert.match(source, /claims\.exp-claims\.iat>120/);
+  assert.match(source, /tokenVerification=typeof env\.AUTH_TOKEN_SECRET/);
+  assert.match(source, /tokenVerification!=="ready"/);
   assert.match(source, /if\(token\.includes\("\."\)\)return verifySignedFinanceToken\(token,env\)/);
   assert.match(source, /Temporary compatibility for already-issued opaque tokens/);
 });
