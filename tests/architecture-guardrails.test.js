@@ -97,3 +97,8 @@ test("Finance locks its in-memory workspace immediately when the HUB session cha
   assert.match(source, /lockFinanceForAccountChange\(/);
   assert.match(source, /window\.addEventListener\("storage"/);
 });
+
+test("local Finance development explicitly passes the HUB membership gate", async () => {
+  const source = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
+  assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
+});
