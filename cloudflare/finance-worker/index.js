@@ -1,6 +1,5 @@
 const ALLOWED_ORIGIN = "https://southstabr.github.io";
-const ISSUER = "southstabr-hub";
-const AUDIENCE = "southstabr-finance";
+const HUB_VERIFY_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech/finance/token/verify";
 const MAX_BODY_BYTES = 8000000;
 const MAX_RECORDS = 12000;
 const MAX_CHUNK = 200;
@@ -65,31 +64,35 @@ async function readJson(request) {
     throw Object.assign(new Error("Invalid JSON request."),{status:400});
   }
 }
-async function authenticate(request,env) {
-  const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(request.headers.get("authorization") || "");
-  if (!match || !env.AUTH_TOKEN_SECRET) return null;
-  const parts = match[1].split(".");
-  if (parts.length !== 3) return null;
+async function authenticate(request) {
+  const match = /^Bearer ([A-Za-z0-9_-]{40,100})$/.exec(request.headers.get("authorization") || "");
+  if (!match) return null;
+  let verified;
   try {
-    const header = JSON.parse(decoder.decode(fromB64url(parts[0])));
-    const claims = JSON.parse(decoder.decode(fromB64url(parts[1])));
-    if (header.alg !== "HS256" || header.typ !== "JWT") return null;
-    const key = await crypto.subtle.importKey(
-      "raw",fromB64url(env.AUTH_TOKEN_SECRET),{name:"HMAC",hash:"SHA-256"},false,["verify"]
-    );
-    const valid = await crypto.subtle.verify(
-      "HMAC",key,fromB64url(parts[2]),encoder.encode(parts[0]+"."+parts[1])
-    );
-    const now = Math.floor(Date.now()/1000);
-    if (!valid || claims.iss !== ISSUER || claims.aud !== AUDIENCE ||
-        typeof claims.sub !== "string" || !/^[0-9a-f-]{36}$/i.test(claims.sub) ||
-        claims.scope !== "finance:readwrite" || !Number.isInteger(claims.iat) ||
-        !Number.isInteger(claims.exp) || claims.iat > now+30 || claims.exp <= now ||
-        claims.exp-claims.iat > 600) return null;
-    return {userId:claims.sub,tokenId:claims.jti || null,expiresAt:claims.exp};
+    verified = await fetch(HUB_VERIFY_URL,{
+      method:"POST",
+      headers:{
+        "Authorization":"Bearer "+match[1],
+        "Content-Type":"application/json",
+        "Cache-Control":"no-store"
+      },
+      body:"{}",
+      redirect:"error"
+    });
   } catch {
-    return null;
+    throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
   }
+  if (verified.status===401 || verified.status===403) return null;
+  if (!verified.ok) throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
+  let identity;
+  try { identity=await verified.json(); } catch {
+    throw Object.assign(new Error("The HUB returned an invalid Finance identity response."),{status:503});
+  }
+  if(identity.authenticated!==true ||
+     typeof identity.userId!=="string" ||
+     !/^[0-9a-f-]{36}$/i.test(identity.userId) ||
+     identity.scope!=="finance:readwrite") return null;
+  return {userId:identity.userId,expiresAt:identity.expiresAt};
 }
 async function encryptionKey(env) {
   if (!env.FINANCE_DATA_ENCRYPTION_KEY) throw new Error("Finance encryption key is unavailable.");
@@ -323,7 +326,7 @@ async function route(request,env) {
     }
   }
   if (!path.startsWith("/v1/finance/")) return response({error:"not_found"},404,origin);
-  const identity = await authenticate(request,env);
+  const identity = await authenticate(request);
   if (!identity) return response({error:"unauthorized"},401,origin);
   const currency = getCurrency(request);
   if (!currency) return response({error:"unsupported_currency"},400,origin);
