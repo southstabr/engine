@@ -101,7 +101,7 @@ test("Finance locks its in-memory workspace immediately when the HUB session cha
 test("Finance uses 120-second signed-token renewal instead of repeated HUB identity polling", async () => {
   const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
   assert.match(source, /function scheduleTokenRefresh\(\)/);
-  assert.match(source, /activeTokenExpiresAt-Date\.now\(\)-30000/);
+  assert.match(source, /const renewalLeadMs=15000\+Math\.floor\(Math\.random\(\)\*15000\)/);\n  assert.match(source, /activeTokenExpiresAt-Date\.now\(\)-renewalLeadMs/);
   assert.match(source, /await getHubToken\(true\)/);
   assert.match(source, /activeTokenExpiresAt=Date\.parse\(data\.expiresAt\)\|\|Date\.now\(\)\+120000/);
   assert.doesNotMatch(source, /fetch\(HUB_API_URL\+"\/auth\/me"/);
