@@ -11,6 +11,7 @@ test("Finance profile writes require a deterministic account-scoped idempotency 
   assert.match(worker,/SELECT operation_type,result_json FROM finance_sync_operations WHERE user_id=\?1 AND operation_id=\?2 AND currency=\?3/);
   assert.match(worker,/INSERT INTO finance_sync_operations\(user_id,operation_id,currency,operation_type,result_json\)/);
   assert.match(worker,/await env\.FINANCE_DB\.batch\(finalStatements\)/);
+  assert.ok(worker.includes("DELETE FROM finance_sync_operations WHERE created_at<datetime('now','-90 days')"));
   assert.match(client,/checksum\(\{userId:signedInUserId,currency,revision,snapshot\}\)/);
   assert.match(client,/expectedRevision:revision,operationId/);
   assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_sync_operations/);
