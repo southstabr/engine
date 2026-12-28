@@ -1,4 +1,4 @@
-name: MONETA banking shell CI
+name: Finance banking shell CI
 on:
   push:
     branches: [main]
