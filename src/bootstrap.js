@@ -1,7 +1,7 @@
 import { requireHubMembership } from "./hub-access.js";
 import { BootScreen } from "./app/boot/boot-screen.js";
 import { runStartupChecks } from "./app/boot/startup-checks.js";
-import { initializeMonetaCloudSync } from "./cloud/moneta-sync.js";
+import { initializeFinanceD1Sync } from "./cloud/finance-d1-sync.js";
 
 const bootRoot = document.getElementById("boot-layer");
 const boot = new BootScreen(bootRoot);
@@ -13,7 +13,7 @@ try {
   boot.markCheck("hub", "passed");
 
   boot.setPhase("cloud");
-  await initializeMonetaCloudSync();
+  await initializeFinanceD1Sync();
   boot.markCheck("cloud", "passed");
 
   boot.setPhase("application");
@@ -26,5 +26,5 @@ try {
   await boot.complete();
 } catch (error) {
   boot.fail(error);
-  console.error("MONETA could not complete startup.", error);
+  console.error("Finance could not complete startup.", error);
 }
