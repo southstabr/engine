@@ -494,7 +494,7 @@ async function runScheduledBackups(env) {
   return results;
 }
 
-async function route(request,env) {
+export async function route(request,env) {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
   if (request.method === "OPTIONS") {
