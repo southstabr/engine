@@ -425,8 +425,20 @@ export async function initializeFinanceD1Sync() {
   const remoteHasData=remote.some(item=>Boolean(item.snapshot.profile));
   let initial;
   const localLegacy=collectLegacyLocalStorage();
-  globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=Boolean(localLegacy.hasData||localLegacy.alternateKeys.length);
+  const legacyPending=Boolean(localLegacy.hasData||localLegacy.alternateKeys.length);
+  globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=legacyPending;
   globalThis.__FINANCE_UNMIGRATED_LOCAL_KEYS__=[...localLegacy.alternateKeys];
+  try{
+    if(legacyPending){
+      localStorage.setItem("finance.local-legacy-pending.v1",JSON.stringify({
+        detectedAt:new Date().toISOString(),
+        knownKeys:localLegacy.entries.map(([key])=>key),
+        unimportedFormats:localLegacy.alternateKeys
+      }));
+    }else{
+      localStorage.removeItem("finance.local-legacy-pending.v1");
+    }
+  }catch{}
   if(remoteHasData){
     const hydrated=hydrateMemoryFromRemote(remote);
     initial=hydrated;
