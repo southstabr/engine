@@ -5,7 +5,7 @@ const formatHubDate = (value, locale) => {
 };
 
 function tabBar(items, selected, label) {
-  return '<nav class="Finance-hub-tabs" aria-label="' + label + '">' +
+  return '<nav class="moneta-hub-tabs" aria-label="' + label + '">' +
     items.map(([key, title]) => '<button type="button" data-hub-tab="' + key + '" class="' + (selected === key ? "is-active" : "") + '"' + (selected === key ? ' aria-current="page"' : "") + '>' + title + '</button>').join("") +
     '</nav>';
 }
@@ -162,7 +162,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       '<div class="hub-credit-grid">' + (cardCards || emptyState("No cards added yet", "Add a card to track limits, statements and instalments.", '<button type="button" data-add="credit-assets">Add your first card ↗</button>')) + '</div></section>' +
       '<div class="hub-dual-shortcuts"><button type="button" data-hub-tab="statements"><span>▤</span><b>Statements</b><small>Closing dates and payment deadlines</small></button><button type="button" data-hub-tab="forecast"><span>⌁</span><b>Smart forecast</b><small>Recorded future card obligations</small></button></div>';
     }
-    return '<section class="Finance-financial-hub hub-cards">' +
+    return '<section class="moneta-financial-hub hub-cards">' +
       hero("cards", "CARDS / CREDIT CENTRE", "Every card. Every date. One view.", "Statements, instalments, activity and upcoming commitments, together.", '<button type="button" data-add="credit-assets">＋ Add card</button><button type="button" data-hub-tab="statements">View statements ↗</button>') +
       tabs + content + '</section>';
   }
@@ -274,7 +274,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       (accountRows || emptyState("No accounts yet", "Add a bank account, cash balance or savings reserve.", '<button type="button" data-add="vault">Create account ↗</button>')) + '</section>' +
       '<section class="hub-account-actions"><p class="bank-eyebrow">EVERYDAY BANKING</p><h3>Where do you want to go?</h3><button type="button" data-module="credit-assets"><span>▣</span><b>Cards</b><small>Statements, instalments and limits</small><i>↗</i></button><button type="button" data-module="cashflow"><span>⇄</span><b>Transfers & activity</b><small>Move money and review movements</small><i>↗</i></button><button type="button" data-module="commitments"><span>▤</span><b>Payments</b><small>Bills and recurring expenses</small><i>↗</i></button><button type="button" data-hub-tab="assets"><span>◇</span><b>Assets & property</b><small>Valuables and recorded asset value</small><i>↗</i></button></section></div>';
     }
-    return '<section class="Finance-financial-hub hub-accounts">' +
+    return '<section class="moneta-financial-hub hub-accounts">' +
       hero("accounts", "ACCOUNTS / YOUR MONEY", "Your money, organised.", "Everyday accounts, savings reserves and connected banking activity.", '<button type="button" data-add="vault">＋ Add account</button><button type="button" data-add="cashflow" data-transaction-type="transfer">↗ New transfer</button>') +
       tabs + content + '</section>';
   }
@@ -313,7 +313,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
         { attrs: 'data-add="cashflow" data-transaction-type="transfer"', label: "⇄ New transfer" }
       ]);
     }
-    return '<section class="Finance-financial-hub hub-activity">' +
+    return '<section class="moneta-financial-hub hub-activity">' +
       hero("activity", "ACTIVITY / MONEY MOVEMENT", "Every movement has a place.", "Review confirmed transactions, separate internal transfers and open your full statement.", '<button type="button" data-add="cashflow" data-transaction-type="transfer">↗ New transfer</button><button type="button" data-hub-tab="statement">Open statement</button>') +
       tabs + content + '</section>';
   }
@@ -398,7 +398,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
         { attrs: 'data-hub-tab="calendar"', label: "Open calendar" }
       ]);
     }
-    return '<section class="Finance-financial-hub hub-payments">' +
+    return '<section class="moneta-financial-hub hub-payments">' +
       hero("payments", "PAYMENTS / BILLS & ROUTINES", "Stay ahead of every due date.", "Upcoming bills, recurring movements, subscriptions and payment history in one centre.", '<button type="button" data-add="commitments">＋ Add payment</button><button type="button" data-add="routines">↻ Add recurring</button>') +
       tabs + content + '</section>';
   }
@@ -453,7 +453,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
         { attrs: 'data-module="intelligence"', label: "Review forecast ↗" }
       ]);
     }
-    return '<section class="Finance-financial-hub hub-savings">' +
+    return '<section class="moneta-financial-hub hub-savings">' +
       hero("savings", "SAVINGS / GOALS & PROJECTS", "Give your money a destination.", "Goals, dedicated reserves and projects, connected to your real account balances.", '<button type="button" data-add="goals-projects">＋ Create goal</button><button type="button" data-module="vault">View accounts ↗</button>') +
       tabs + content + '</section>';
   }
@@ -506,7 +506,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       panelHeader("UPCOMING", "Expected income", "Forecast entries stay separate from confirmed balances.", '<button type="button" data-hub-tab="forecast">View all ↗</button>') +
       (forecastRows || emptyState("No forecasts yet", "Record expected income to plan ahead.", '<button type="button" data-add="occasional-income">Add forecast ↗</button>')) + '</section></div>';
     }
-    return '<section class="Finance-financial-hub hub-income">' +
+    return '<section class="moneta-financial-hub hub-income">' +
       hero("income", "INCOME / SOURCES & FORECASTS", "Know what comes in, and when.", "Keep income sources, expected payments and confirmed receipts clearly separated.", '<button type="button" data-add="income-work">＋ Add income source</button><button type="button" data-add="occasional-income">Add forecast ↗</button>') +
       tabs + content + '</section>';
   }
@@ -554,7 +554,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       panelHeader("WHAT COMES NEXT", "Planning outlook", "Expected income and upcoming commitments.", '<button type="button" data-hub-tab="forecast">View forecast ↗</button>') +
       kpis([{ label: "EXPECTED INCOME", value: money(expectedIncome), note: "Forecast" }, { label: "UPCOMING BILLS", value: money(expectedBills), note: "Open commitments" }]) + '</section></div>';
     }
-    return '<section class="Finance-financial-hub hub-insights">' +
+    return '<section class="moneta-financial-hub hub-insights">' +
       hero("insights", "INSIGHTS / FINANCIAL PICTURE", "See the pattern behind your money.", "Trends built from confirmed transactions, with future expectations kept separate.", '<button type="button" data-module="cashflow">Review activity ↗</button><button type="button" data-module="budget">Open planning</button>') +
       tabs + content + '</section>';
   }
@@ -574,7 +574,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       ? '<section class="hub-feature-panel hub-feature-protection"><div><p class="bank-eyebrow">FINANCIAL RESILIENCE</p><h3>Emergency coverage</h3><p>Use your saved savings and reserve accounts to understand how much time your essentials are covered.</p><strong>' + (plans.length ? plans.map(plan => plan.coverageMonths === null ? "—" : plan.coverageMonths.toFixed(1) + " mo").join(" · ") : "—") + '</strong><small>Coverage based on saved figures</small></div><div class="hub-feature-visual" aria-hidden="true">◇</div></section><section class="hub-content-panel">' + (planRows || emptyState("No protection plans", "Add your emergency target and coverage assumptions.", '<button type="button" data-add="financial-protection">Add a plan ↗</button>')) + '</section>'
       : '<section class="hub-content-panel">' + panelHeader("PROTECTION REVIEW", "Your financial safeguards", "Review emergency coverage targets and any identified funding gaps.", '<button type="button" data-add="financial-protection">＋ Add plan</button>') +
         (planRows || emptyState("No protection plans yet", "Set a reserve target and review the gap between your current reserve and desired cover.", '<button type="button" data-add="financial-protection">Create a protection plan ↗</button>')) + '</section>';
-    return '<section class="Finance-financial-hub hub-protection">' +
+    return '<section class="moneta-financial-hub hub-protection">' +
       hero("protection", "PROTECTION / FINANCIAL RESILIENCE", "Protect the foundations first.", "Emergency reserves and financial safeguards, linked to the balances you have actually recorded.", '<button type="button" data-add="financial-protection">＋ Add protection plan</button><button type="button" data-module="goals-projects">Build a reserve ↗</button>') +
       tabs + content + '</section>';
   }
@@ -597,7 +597,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       content = '<section class="hub-content-panel">' + panelHeader("SHOPPING LISTS", "Your lists", "Purchased items can be recorded as expenses in the ledger.", '<button type="button" data-add="shopping">＋ Add list</button>') +
         (listRows || emptyState("No shopping lists", "Create a list to organise planned purchases.", '<button type="button" data-add="shopping">Create a list ↗</button>')) + '</section>';
     }
-    return '<section class="Finance-financial-hub hub-purchases">' +
+    return '<section class="moneta-financial-hub hub-purchases">' +
       hero("purchases", "PURCHASES / EVERYDAY SPENDING", "Plan purchases before they become expenses.", "Keep shopping lists together and record a purchase only when it is actually made.", '<button type="button" data-add="shopping">＋ New list</button><button type="button" data-module="cashflow">Review spending ↗</button>') +
       tabs + content + '</section>';
   }
@@ -609,7 +609,7 @@ export function renderBankingHub(moduleId, selectedTab, context) {
       ? '<section class="hub-content-panel">' + panelHeader("LOCAL DIAGNOSTICS", "Data integrity", "Checks run locally. Invalid data is not silently rewritten.") + '<pre class="hub-diagnostic">' + esc(JSON.stringify(diagnostic, null, 2)) + '</pre></section>'
       : '<section class="hub-content-panel">' + panelHeader("YOUR DATA", "Backup and restore", "Create a JSON copy of your workspace or restore a previously exported backup.") +
         '<div class="hub-backup-actions"><button type="button" id="export">↓ Export backup</button><label class="hub-file-button">↑ Restore backup<input id="import-file" type="file" accept="application/json,.json"></label></div><p class="hub-privacy-note">Your financial records remain on this device. Keep a copy somewhere safe.</p></section>';
-    return '<section class="Finance-financial-hub hub-administration">' +
+    return '<section class="moneta-financial-hub hub-administration">' +
       hero("administration", "MORE / DATA & CONTROL", "Your records. Your control.", "Backup, restore and inspect the integrity of your financial workspace.", '<button type="button" data-hub-tab="integrity">Run diagnostics ↗</button><button type="button" data-hub-tab="backup">Open backup tools</button>') +
       tabs + content + '</section>';
   }
