@@ -7,7 +7,7 @@ const PHASE_MESSAGES = Object.freeze({
 
 export class BootScreen {
   constructor(root) {
-    if (!root) throw new Error("The MONETA startup layer is missing.");
+    if (!root) throw new Error("The Finance startup layer is missing.");
     this.root = root;
     this.startedAt = Date.now();
   }
@@ -80,7 +80,7 @@ export class BootScreen {
     eyebrow.textContent = "STARTUP INTERRUPTED";
 
     const title = document.createElement("h1");
-    title.textContent = "MONETA could not open.";
+    title.textContent = "Finance could not open.";
 
     const description = document.createElement("p");
     description.textContent = "The workspace stopped during a startup check. Your locally saved financial records have not been intentionally changed.";
