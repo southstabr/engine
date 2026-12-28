@@ -1,6 +1,6 @@
 const HUB_API_URL="https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const HUB_SITE_ORIGIN="https://southstabr.github.io";
-const PRODUCT_CODE="MONETA";
+const PRODUCT_CODE="FINANCE";
 let checkRunning=false;
 let accessLocked=false;
 
@@ -82,7 +82,7 @@ async function requestHubDecision(){
  try{data=await response.json();}catch{throw new Error("The HUB returned an unreadable access decision.");}
  if(response.status===401||response.status===403)return data;
  if(!response.ok)throw new Error("The HUB could not complete the access check.");
- if(data.authorized!==true)throw new Error("The HUB did not grant permission to open MONETA.");
+ if(data.authorized!==true)throw new Error("The HUB did not grant permission to open Finance.");
  return data;
 }
 function setConnectionNotice(message,state="offline"){
@@ -106,7 +106,7 @@ async function waitForInitialHubDecision(){
   try{return await requestHubDecision();}
   catch{
    attempt+=1;
-   setConnectionNotice("SOUTHSTAR HUB is temporarily unreachable. MONETA is retrying the connection; your account has not been signed out.");
+   setConnectionNotice("SOUTHSTAR HUB is temporarily unreachable. Finance is retrying the connection; your account has not been signed out.");
    const wait=Math.min(30000,1500*Math.pow(2,Math.min(attempt-1,5)));
    await new Promise(resolve=>window.setTimeout(resolve,wait));
   }
@@ -116,8 +116,8 @@ function denyAndRedirect(decision){
  const loginRequired=decision.reason==="login_required";
  const target=safeHubDestination(decision.redirectUrl,loginRequired?"/account/":"/renewal/");
  const description=loginRequired
-  ?"Sign in to your SOUTHSTAR HUB account before opening MONETA. This application will not start without HUB authorisation."
-  :"Your SOUTHSTAR membership does not currently include active access to MONETA. Renew it in the HUB to continue. Your saved local data has not been changed.";
+  ?"Sign in to your SOUTHSTAR HUB account before opening Finance. This application will not start without HUB authorisation."
+  :"Your SOUTHSTAR membership does not currently include active access to Finance. Renew it in the HUB to continue. Your saved local data has not been changed.";
  showGate(
   "Access denied",
   description,
@@ -143,7 +143,7 @@ function denyIfHubUnavailable(){
  const target=new URL("/account/",HUB_SITE_ORIGIN).href;
  showGate(
   "Access denied",
-  "The HUB could not verify your account or membership. MONETA will not start until the central access service confirms permission. Check your connection and try again.",
+  "The HUB could not verify your account or membership. Finance will not start until the central access service confirms permission. Check your connection and try again.",
   "HUB VERIFICATION UNAVAILABLE",
   target,
   "Open SOUTHSTAR HUB"
@@ -169,7 +169,7 @@ async function requireHubMembership(){
    setConnectionNotice("SOUTHSTAR HUB connection restored.","reconnected");
    window.setTimeout(()=>setConnectionNotice(""),3500);
   }catch{
-   setConnectionNotice("Connection to SOUTHSTAR HUB is interrupted. MONETA remains open while the service retries; the session has not been revoked.");
+   setConnectionNotice("Connection to SOUTHSTAR HUB is interrupted. Finance remains open while the service retries; the session has not been revoked.");
    if(!accessLocked){
     const wait=retryDelay;
     retryDelay=Math.min(60000,retryDelay*2);
