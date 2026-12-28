@@ -28,9 +28,9 @@ Existe um segundo conjunto de módulos em `src/app.js`, `src/app/`, `src/applica
 
 Esse conjunto também utiliza outro contrato de persistência, baseado em `financial-power.v1`, perfis financeiros separados e `schemaVersion` 4. O importador em `src/domain/migration/legacy-import.js` trata formatos antigos de Porquinho, mas não é, por si só, uma conversão comprovada do índice e dos perfis ativos `moneta.profile-index.v2` e `moneta.profile-data.v2.*`.
 
-Há ainda uma divergência de integração: `src/bootstrap.js` chama `src/cloud/moneta-sync.js`, que lê as chaves de perfil do runtime `src/moneta/`, enquanto a aplicação alternativa usa o armazenamento `financial-power.*`. O bootstrap não é o caminho de execução de `index.html`.
+A aplicação publicada em `index.html` usa `src/cloud/finance-d1-sync.js` antes de carregar `src/moneta/app.js`. O runtime activo utiliza armazenamento em memória durante a sessão e sincronização autenticada com Cloudflare D1; o Neon permanece responsável por identidade, sessão e autorização. O antigo sincronizador baseado em documentos Neon não faz parte do fluxo publicado e foi removido.
 
-**Estado arquitetural:** o runtime publicado está identificado, mas a consolidação dos dois conjuntos de aplicação ainda não está concluída. Não se deve adicionar a mesma funcionalidade aos dois caminhos nem trocar o entrypoint até que exista um conversor testado do formato de perfis atualmente publicado, com backup reversível e testes de equivalência de dados. A decisão de migração precisa preservar contas, recebimentos, despesas, transferências, planos, membros, preços e preferências.
+**Estado arquitectural:** o Finance publicado usa o caminho D1. Dados financeiros legados encontrados apenas no navegador são detectados e preservados para importação explícita; não são apagados nem tratados como sincronizados até a gravação remota ser confirmada.
 
 ## Domínio e importações canónicas
 
