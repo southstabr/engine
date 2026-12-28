@@ -359,6 +359,9 @@ export async function cleanupStaleStaging(env,now=Date.now()) {
   const cutoff=new Date(now-24*60*60*1000).toISOString();
   const results=await env.FINANCE_DB.batch([
     env.FINANCE_DB.prepare(
+      "INSERT INTO finance_audit_log(event_id,user_id,currency,event_type,entity_type,metadata_json) SELECT lower(hex(randomblob(16))),user_id,currency,'stale_staging_cleaned','finance_staging_uploads',json_object('uploads',COUNT(*),'cutoff',?1) FROM finance_staging_uploads WHERE created_at<?1 GROUP BY user_id,currency"
+    ).bind(cutoff),
+    env.FINANCE_DB.prepare(
       "DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE created_at<?1)"
     ).bind(cutoff),
     env.FINANCE_DB.prepare(
@@ -366,8 +369,9 @@ export async function cleanupStaleStaging(env,now=Date.now()) {
     ).bind(cutoff)
   ]);
   return {
-    deletedRecords:Number(results?.[0]?.meta?.changes)||0,
-    deletedUploads:Number(results?.[1]?.meta?.changes)||0,
+    auditEvents:Number(results?.[0]?.meta?.changes)||0,
+    deletedRecords:Number(results?.[1]?.meta?.changes)||0,
+    deletedUploads:Number(results?.[2]?.meta?.changes)||0,
     cutoff
   };
 }
