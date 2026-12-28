@@ -102,3 +102,15 @@ test("local Finance development explicitly passes the HUB membership gate", asyn
   const source = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
   assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
 });
+
+test("Finance Worker validates short-lived HUB-signed JWTs locally without a Neon request", async () => {
+  const source = await readFile(path.join(sourceRoot, "../cloudflare/finance-worker/index.js"), "utf8");
+  assert.match(source, /async function verifySignedFinanceToken\(token,env\)/);
+  assert.match(source, /crypto\.subtle\.verify\("HMAC"/);
+  assert.match(source, /claims\.iss!=="southstabr-hub"/);
+  assert.match(source, /claims\.aud!=="southstabr-finance"/);
+  assert.match(source, /claims\.scope!=="finance:readwrite"/);
+  assert.match(source, /claims\.exp-claims\.iat>120/);
+  assert.match(source, /if\(token\.includes\("\."\)\)return verifySignedFinanceToken\(token,env\)/);
+  assert.match(source, /Temporary compatibility for already-issued opaque tokens/);
+});
