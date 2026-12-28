@@ -333,7 +333,7 @@ async function writeProfile(request,env,identity,currency) {
   }
 }
 async function createManualBackup(request,env,identity,currency) {
-  const operationId=request.headers.get("Idempotency-Key")||"";
+  const operationId=request.headers.get("X-Request-ID")||"";
   if(!/^[a-f0-9]{64}$/.test(operationId))return response({error:"idempotency_key_required"},428,ALLOWED_ORIGIN);
   const prior=await env.FINANCE_DB.prepare(
     "SELECT operation_type,result_json FROM finance_sync_operations WHERE user_id=?1 AND operation_id=?2 AND currency=?3"
