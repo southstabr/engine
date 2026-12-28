@@ -135,6 +135,9 @@ async function readProfile(env,userId,currency,key) {
   ).bind(userId,currency).first();
   if (!profileRow) return {profile:null,collections:{},revision:0,updatedAt:null};
   const profile = await decryptValue(profileRow.profile_ciphertext,profileRow.profile_iv,profileAad(userId,currency),key);
+  if(!profile || typeof profile!=="object" || !safeId(profile.id,180) || Number(profileRow.revision)<1){
+    return {profile:null,collections:{},revision:Number(profileRow.revision)||0,updatedAt:profileRow.updated_at};
+  }
   const result = await env.FINANCE_DB.prepare(
     "SELECT collection,record_id,record_order,payload_ciphertext,payload_iv FROM finance_records WHERE user_id=?1 AND currency=?2 ORDER BY collection,record_order,record_id"
   ).bind(userId,currency).all();
