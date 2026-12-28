@@ -418,6 +418,18 @@ function scheduleSync() {
   syncTimer=setTimeout(()=>void syncNow(),900);
 }
 export async function initializeFinanceD1Sync() {
+  const host=globalThis.location?.hostname||"";
+  if(host==="localhost"||host==="127.0.0.1"){
+    // Local development and Playwright run without the production HUB or D1.
+    // This exception is deliberately restricted to loopback hostnames.
+    storage=globalThis.localStorage||new FinanceMemoryStorage();
+    globalThis.__FINANCE_REMOTE_STORAGE__=null;
+    globalThis.__FINANCE_ACCOUNT_LOCKED__=false;
+    syncState="local-development";
+    syncError="";
+    publishState({mode:"local-development",state:"local-only",userId:null});
+    return {mode:"local-development",profiles:0};
+  }
   syncState="connecting";
   publishState();
   await getHubToken(true);
