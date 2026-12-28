@@ -11,22 +11,14 @@ const HUB_API_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.
 const FINANCE_API_URL = "https://finance-api.southstabr-api.workers.dev";
 const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
 const COLLECTIONS = Object.freeze(Object.keys(blankState("BRL")).filter(key => Array.isArray(blankState("BRL")[key])));
-const LOCAL_FINANCE_KEYS = Object.freeze([
-  STORAGE_KEY,
-  PROFILE_INDEX_KEY,
-  "financial-power.v1",
-  "financial-power.active-profile.v1",
-  "financial-power.recovery-backup.v1",
-  "financial-power.recovery-backup.v1.BRL",
-  "financial-power.recovery-backup.v1.CAD",
-  "porquinho.financeiro.v4",
-  "porquinho.financeiro.v3",
-  "porquinho.financeiro.v2",
-  "porquinho.financeiro.v1",
+const LOCAL_ALTERNATE_FORMAT_KEYS = Object.freeze([
   "financial-power.v1",
   "financial-power.active-profile.v1",
   "financial-power.profile.BRL.v1",
   "financial-power.profile.CAD.v1",
+  "financial-power.recovery-backup.v1",
+  "financial-power.recovery-backup.v1.BRL",
+  "financial-power.recovery-backup.v1.CAD",
   "porquinho.financeiro.v4",
   "porquinho.financeiro.v3",
   "porquinho.financeiro.v2",
@@ -140,15 +132,16 @@ function collectLegacyLocalStorage() {
   } catch {
     return {store:new FinanceMemoryStorage(),hasData:false};
   }
-  return {store:new FinanceMemoryStorage(entries),hasData:entries.length>0};
+  const alternateKeys=LOCAL_ALTERNATE_FORMAT_KEYS.filter(key=>{
+    try{return localStorage.getItem(key)!==null;}catch{return false;}
+  });
+  return {store:new FinanceMemoryStorage(entries),entries,hasData:entries.length>0,alternateKeys};
 }
-function removeMigratedLocalFinanceData() {
+function removeMigratedLocalFinanceData(entries=[]) {
   try {
-    for(const key of LOCAL_FINANCE_KEYS)localStorage.removeItem(key);
-    for(let i=localStorage.length-1;i>=0;i-=1){
-      const key=localStorage.key(i);
-      if(key?.startsWith(PROFILE_DATA_PREFIX))localStorage.removeItem(key);
-    }
+    // Remove only the exact local keys that were included in the verified D1 migration.
+    // Other historical formats remain untouched until a dedicated importer validates them.
+    for(const [key] of entries)localStorage.removeItem(key);
     return true;
   } catch {
     return false;
@@ -314,7 +307,7 @@ async function importLegacyLocalData(local) {
   const readback=await readAllRemote();
   const rebuilt=hydrateMemoryFromRemote(readback);
   if(!rebuilt.index||rebuilt.index.profiles.length!==profiles.length)throw new Error("The migrated Finance profiles could not be verified.");
-  if(!removeMigratedLocalFinanceData())throw new Error("Finance was saved remotely, but browser-only legacy records could not be cleared safely. They remain available for recovery.");
+  if(!removeMigratedLocalFinanceData(local.entries))throw new Error("Finance was saved remotely, but the migrated browser copy could not be cleared safely. It remains available for recovery.");
   return {store:rebuilt.store,imported:true};
 }
 async function syncNow() {
@@ -353,14 +346,19 @@ export async function initializeFinanceD1Sync() {
   const remote=await readAllRemote();
   const remoteHasData=remote.some(item=>Boolean(item.snapshot.profile));
   let initial;
+  const localLegacy=collectLegacyLocalStorage();
+  globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=Boolean(localLegacy.hasData||localLegacy.alternateKeys.length);
+  globalThis.__FINANCE_UNMIGRATED_LOCAL_KEYS__=[...localLegacy.alternateKeys];
   if(remoteHasData){
     const hydrated=hydrateMemoryFromRemote(remote);
     initial=hydrated;
     if(!hydrated.index)throw new Error("The Finance database returned an invalid profile set.");
-    const legacyPending=collectLegacyLocalStorage().hasData;
-    globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=legacyPending;
+    // Never import or delete a legacy browser copy when the D1 account already has data.
+  }else if(localLegacy.hasData){
+    initial=await importLegacyLocalData(localLegacy);
+    globalThis.__FINANCE_LOCAL_LEGACY_PENDING__=localLegacy.alternateKeys.length>0;
   }else{
-    initial=await importLegacyLocalData(collectLegacyLocalStorage());
+    initial=await importLegacyLocalData(localLegacy);
   }
   storage=initial.store;
   globalThis.__FINANCE_REMOTE_STORAGE__=storage;
