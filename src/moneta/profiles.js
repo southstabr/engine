@@ -22,9 +22,15 @@ function announceCloudSyncChange(){
 }
 
 function storageTarget(storage){
-  const target=storage??globalThis.__FINANCE_REMOTE_STORAGE__??globalThis.localStorage;
+  const remote=globalThis.__FINANCE_REMOTE_STORAGE__||null;
+  const host=globalThis.location?.hostname||"";
+  const publicFinanceRuntime=Boolean(host)&&host!=="localhost"&&host!=="127.0.0.1";
+  if(!storage&&!remote&&publicFinanceRuntime){
+    throw new Error("Finance cloud storage has not been initialised. No financial record was written to this browser.");
+  }
+  const target=storage??remote??globalThis.localStorage;
   if(!target||typeof target.getItem!=="function"||typeof target.setItem!=="function"){
-    throw new Error("Browser storage is unavailable.");
+    throw new Error("Finance storage is unavailable.");
   }
   return target;
 }
