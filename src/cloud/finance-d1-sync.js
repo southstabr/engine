@@ -139,8 +139,23 @@ function startIdentityWatch() {
     // A temporary network interruption does not change the signed-in identity.
     // All actual data writes remain protected by the HUB token introspection.
   });
+  const onSessionChange=()=>{
+    lockFinanceForAccountChange("The SOUTHSTAR account session changed in another tab. Reload Finance to confirm the current account.");
+  };
   window.addEventListener("focus",check);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check();});
+  window.addEventListener("storage",event=>{
+    if(event.key==="southstar.auth-event.v1"&&event.newValue)onSessionChange();
+  });
+  try {
+    if(typeof BroadcastChannel==="function") {
+      const channel=new BroadcastChannel("southstar-auth");
+      channel.addEventListener("message",event=>{
+        if(event.data?.type==="session-changed")onSessionChange();
+      });
+    }
+  } catch {}
+  window.addEventListener("southstar:auth-change",onSessionChange);
   identityWatchTimer=window.setInterval(check,30000);
 }
 
