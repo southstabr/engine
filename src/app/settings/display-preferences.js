@@ -37,12 +37,33 @@ function getStorage(explicit) {
   }
 }
 
+function sharedTheme() {
+  try {
+    const theme=globalThis.window?.SouthstarPreferences?.read?.()?.theme;
+    return theme==="light"||theme==="dark"?theme:null;
+  } catch {
+    return null;
+  }
+}
+
+function resolvedTheme(theme,root) {
+  if(theme!=="system")return theme;
+  const view=root?.defaultView??globalThis.window;
+  return view?.matchMedia?.("(prefers-color-scheme: dark)")?.matches?"dark":"light";
+}
+
 export function readDisplayPreferences(storage) {
   const target = getStorage(storage);
-  return Object.freeze(Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [
+  const values=Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [
     key,
     safeRead(target, key, STORAGE_KEYS[key], fallback)
-  ])));
+  ]));
+  // The shared SOUTHSTABR cookie is authoritative for light/dark. A local
+  // "system" selection remains an explicit opt-out until another site writes
+  // a newer shared theme preference.
+  const globalTheme=sharedTheme();
+  if(globalTheme)values.theme=globalTheme;
+  return Object.freeze(values);
 }
 
 export function applyDisplayPreferences(root = document, preferences = readDisplayPreferences()) {
@@ -51,7 +72,7 @@ export function applyDisplayPreferences(root = document, preferences = readDispl
     key,
     ALLOWED[key].includes(preferences?.[key]) ? preferences[key] : fallback
   ]));
-  element.dataset.theme = normalised.theme;
+  element.dataset.theme = resolvedTheme(normalised.theme,root);
   element.dataset.textSize = normalised.textSize;
   element.dataset.density = normalised.density;
   element.dataset.motion = normalised.motion;
@@ -64,7 +85,21 @@ export function setDisplayPreference(key, value, options = {}) {
   }
   const target = getStorage(options.storage);
   try {
-    target?.setItem?.(STORAGE_KEYS[key], value);
+    if(key==="theme"){
+      const bridge=globalThis.window?.SouthstarPreferences;
+      const saved=bridge?.write?.(value==="system"
+        ? {clearTheme:true,themeSource:"default"}
+        : {theme:value,themeSource:"manual"})??false;
+      if(saved){
+        bridge?.notify?.();
+        if(value==="system")target?.setItem?.(STORAGE_KEYS.theme,"system");
+        else target?.removeItem?.(STORAGE_KEYS.theme);
+      }else{
+        target?.setItem?.(STORAGE_KEYS[key],value);
+      }
+    }else{
+      target?.setItem?.(STORAGE_KEYS[key], value);
+    }
   } catch {
     // The preference remains active for this page view even when storage is unavailable.
   }
