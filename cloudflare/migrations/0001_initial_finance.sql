@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS finance_records (
     'financialWorkspace','profileMembers'
   )),
   record_id TEXT NOT NULL,
+  record_order INTEGER NOT NULL DEFAULT 0 CHECK(record_order >= 0),
   payload_ciphertext TEXT NOT NULL,
   payload_iv TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS finance_record_staging (
   currency TEXT NOT NULL,
   collection TEXT NOT NULL,
   record_id TEXT NOT NULL,
+  record_order INTEGER NOT NULL DEFAULT 0 CHECK(record_order >= 0),
   payload_ciphertext TEXT NOT NULL,
   payload_iv TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
