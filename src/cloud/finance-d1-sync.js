@@ -347,9 +347,10 @@ async function persistProfile(profile,profileIndex,sourceStore) {
   const snapshot=snapshotForProfile(profile,profileIndex,sourceStore);
   const currency=profile.currency;
   const revision=remoteRevision.get(currency)??0;
+  const operationId=await checksum({userId:signedInUserId,currency,revision,snapshot});
   const written=await financeRequest("/v1/finance/profile?currency="+encodeURIComponent(currency),{
     method:"PUT",
-    body:JSON.stringify({...snapshot,expectedRevision:revision})
+    body:JSON.stringify({...snapshot,expectedRevision:revision,operationId})
   });
   const verified=await readRemoteProfile(currency);
   if(!verified.profile||verified.revision!==written.revision){
