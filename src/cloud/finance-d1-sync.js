@@ -36,6 +36,7 @@ let lastSyncAt = null;
 let signedInUserId = null;
 let activeToken = null;
 let activeTokenExpiresAt = 0;
+let identityWatchTimer = null;
 
 class FinanceMemoryStorage {
   constructor(seed = []) {
@@ -72,6 +73,77 @@ function publishState(extra = {}) {
   };
   window.dispatchEvent(new CustomEvent("finance:sync-state", { detail: window.__FINANCE_STORAGE_STATE__ }));
 }
+function lockFinanceForAccountChange(message) {
+  if(syncState==="locked")return;
+  syncState="locked";
+  syncError=message||"The signed-in account changed. Reload Finance to open the correct financial profile.";
+  activeToken=null;
+  activeTokenExpiresAt=0;
+  if(syncTimer)clearTimeout(syncTimer);
+  if(identityWatchTimer)clearInterval(identityWatchTimer);
+  if(storage){
+    for(const key of storage.keys())storage.removeItem(key);
+  }
+  storage=new FinanceMemoryStorage();
+  globalThis.__FINANCE_REMOTE_STORAGE__=storage;
+  globalThis.__FINANCE_ACCOUNT_LOCKED__=true;
+  const app=document.getElementById("app");
+  if(app)app.inert=true;
+  document.getElementById("finance-account-lock")?.remove();
+  const overlay=document.createElement("main");
+  overlay.id="finance-account-lock";
+  overlay.setAttribute("role","alert");
+  overlay.innerHTML=`
+    <section>
+      <span>FINANCE / ACCOUNT PRIVACY</span>
+      <h1>Your signed-in account has changed.</h1>
+      <p>The previous account's financial workspace has been hidden and removed from this page's memory. Reload Finance to load the profile belonging to the current SOUTHSTAR HUB account.</p>
+      <button type="button">Reload Finance</button>
+    </section>`;
+  const style=document.createElement("style");
+  style.dataset.financeAccountLock="true";
+  style.textContent=`
+    #finance-account-lock{position:fixed;inset:0;z-index:2147483600;display:grid;place-items:center;padding:22px;background:#0d1510;color:#edf3ed}
+    #finance-account-lock section{width:min(100%,560px);padding:clamp(24px,5vw,42px);border:1px solid rgba(255,255,255,.15);background:#121d16;box-shadow:0 28px 90px rgba(0,0,0,.38)}
+    #finance-account-lock span{font:9px ui-monospace,monospace;letter-spacing:.16em;color:#a1b4a6}
+    #finance-account-lock h1{margin:22px 0 14px;font-size:clamp(27px,5vw,40px);letter-spacing:-.055em;line-height:1.08}
+    #finance-account-lock p{color:#c0cbc2;font-size:13px;line-height:1.8}
+    #finance-account-lock button{min-height:44px;margin-top:18px;padding:0 18px;border:1px solid #e1e9e2;background:#e1e9e2;color:#101811;font:650 12px system-ui;cursor:pointer}
+  `;
+  document.head.append(style);
+  document.body.append(overlay);
+  overlay.querySelector("button")?.addEventListener("click",()=>window.location.reload());
+  publishState({locked:true});
+}
+async function verifyCurrentHubIdentity() {
+  if(!signedInUserId||syncState==="locked"||document.visibilityState==="hidden")return;
+  const response=await fetch(HUB_API_URL+"/auth/me",{
+    method:"GET",
+    credentials:"include",
+    cache:"no-store",
+    headers:{"Cache-Control":"no-store"}
+  });
+  if(response.status===401){
+    lockFinanceForAccountChange("The SOUTHSTAR HUB session has expired or changed. Reload Finance after signing in again.");
+    return;
+  }
+  if(!response.ok)return;
+  const profile=await response.json().catch(()=>null);
+  const currentUserId=profile?.user?.id;
+  if(typeof currentUserId!=="string"||currentUserId!==signedInUserId){
+    lockFinanceForAccountChange("The signed-in account changed. Finance has hidden the previous account's records.");
+  }
+}
+function startIdentityWatch() {
+  const check=()=>void verifyCurrentHubIdentity().catch(()=>{
+    // A temporary network interruption does not change the signed-in identity.
+    // All actual data writes remain protected by the HUB token introspection.
+  });
+  window.addEventListener("focus",check);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")check();});
+  identityWatchTimer=window.setInterval(check,30000);
+}
+
 function showMigrationDecision(localIndex,localStore) {
   return new Promise(resolve => {
     const overlay=document.createElement("div");
@@ -173,6 +245,12 @@ async function getHubToken(force=false) {
   if(!response.ok||typeof data.token!=="string"||typeof data.userId!=="string") {
     const error=new Error(data.message||"The HUB could not confirm Finance access.");
     error.status=response.status;
+    throw error;
+  }
+  if(signedInUserId&&signedInUserId!==data.userId){
+    lockFinanceForAccountChange("The current browser session belongs to a different SOUTHSTAR HUB account.");
+    const error=new Error("The signed-in account changed. Reload Finance before continuing.");
+    error.code="account_identity_changed";
     throw error;
   }
   activeToken=data.token;
@@ -362,7 +440,9 @@ export async function initializeFinanceD1Sync() {
   }
   storage=initial.store;
   globalThis.__FINANCE_REMOTE_STORAGE__=storage;
+  globalThis.__FINANCE_ACCOUNT_LOCKED__=false;
   window.__FINANCE_STORAGE_STATE__={mode:"cloudflare-d1",state:"saved",savedAt:lastSyncAt,error:null,userId:signedInUserId};
+  startIdentityWatch();
   window.addEventListener("moneta:local-change",scheduleSync);
   window.addEventListener("online",()=>void syncNow());
   window.addEventListener("finance:force-sync",()=>void syncNow());
