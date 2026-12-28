@@ -29,7 +29,7 @@ function renderPreferenceGroup(key, title, description, choices, selected) {
 
 function renderAppearance(preferences) {
   return '<section class="moneta-settings-panel">' +
-    '<div class="moneta-settings-panel-heading"><p class="moneta-overline">DISPLAY</p><h2>Make MONETA feel right.</h2>' +
+    '<div class="moneta-settings-panel-heading"><p class="moneta-overline">DISPLAY</p><h2>Make Finance feel right.</h2>' +
     '<p>These choices affect the interface only. Your financial records remain unchanged.</p></div>' +
     renderPreferenceGroup("theme", "Colour theme", "Choose how the workspace is presented.", DISPLAY_PREFERENCE_OPTIONS.theme, preferences.theme) +
     renderPreferenceGroup("textSize", "Text size", "Text controls belong here, not on the financial dashboard.", DISPLAY_PREFERENCE_OPTIONS.textSize, preferences.textSize) +
@@ -41,7 +41,7 @@ function renderAppearance(preferences) {
 function renderDataAndPrivacy() {
   return '<section class="moneta-settings-panel">' +
     '<div class="moneta-settings-panel-heading"><p class="moneta-overline">YOUR INFORMATION</p><h2>Your records stay under your control.</h2>' +
-    '<p>MONETA currently stores financial records in this browser on this device. A SOUTHSTAR HUB login does not mean these records are cloud-synchronised.</p></div>' +
+    '<p>Finance stores personal financial records in encrypted Cloudflare D1. Browser-only preferences and any legacy data awaiting an explicit migration are identified separately.</p></div>' +
     '<div class="moneta-privacy-facts">' +
     '<article><span class="moneta-privacy-icon" aria-hidden="true">▣</span><div><strong>Local-first storage</strong><p>Financial entries are kept in the browser profile used on this device.</p></div></article>' +
     '<article><span class="moneta-privacy-icon" aria-hidden="true">↗</span><div><strong>Backups are portable</strong><p>Export a backup before changing devices, clearing browser data or reinstalling the browser.</p></div></article>' +
@@ -65,7 +65,7 @@ export function renderSettingsPage({ section = "appearance", preferences, enviro
   if (active === "data") content = renderDataAndPrivacy();
   return '<div class="moneta-settings-page">' +
     '<header class="moneta-settings-intro"><div><p class="moneta-overline">WORKSPACE CONTROL</p>' +
-    '<h2>Make MONETA work the way you do.</h2><p>Manage the MONETA experience and the assumptions behind your financial workspace.</p></div>' +
+    '<h2>Make Finance work the way you do.</h2><p>Manage the Finance experience and the assumptions behind your financial workspace.</p></div>' +
     '<button type="button" class="moneta-settings-return" data-settings-back>Return to workspace <span aria-hidden="true">↗</span></button></header>' +
     '<div class="moneta-settings-layout"><nav class="moneta-settings-navigation" aria-label="Settings sections">' + tabs +
     '</nav><div class="moneta-settings-content">' + content + '</div></div></div>';
