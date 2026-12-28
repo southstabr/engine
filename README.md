@@ -1,8 +1,8 @@
-# MONETA
+# Finance
 
 A manual personal-finance and household-planning workspace by SOUTHSTAR.
 
-MONETA is not a bank and does not connect to financial institutions, collect banking credentials or import live balances. People enter and manage their own records.
+Finance is not a bank and does not connect to financial institutions, collect banking credentials or import live balances. People enter and manage their own records.
 
 ## Financial profiles
 
@@ -26,7 +26,7 @@ MONETA is not a bank and does not connect to financial institutions, collect ban
 
 ## Exchange-rate intelligence
 
-MONETA compares four independent reference sources for USD/BRL and CAD/BRL:
+Finance compares four independent reference sources for USD/BRL and CAD/BRL:
 
 1. AwesomeAPI market midpoint (average of bid and ask).
 2. Banco Central do Brasil PTAX reference (average of purchase and sale).
@@ -35,9 +35,9 @@ MONETA compares four independent reference sources for USD/BRL and CAD/BRL:
 
 Fresh observations within 3.5% of the median are averaged. Outliers, unavailable sources, publication dates, cache age and confidence are shown separately. A cached quote is never labelled as a newly fetched quote.
 
-The World Bank household price-level indicator (PA.NUS.PRVT.PLI) is shown as an annual national comparison, with the United States = 100. It is not a live local price quote. MONETA keeps this macro indicator separate from the household's own grocery-price history.
+The World Bank household price-level indicator (PA.NUS.PRVT.PLI) is shown as an annual national comparison, with the United States = 100. It is not a live local price quote. Finance keeps this macro indicator separate from the household's own grocery-price history.
 
-Exchange rates are informational estimates only. Actual bank, cash, card, remittance and exchange-counter rates may differ. External providers can fail or change their terms; MONETA keeps the last cached observations and marks their age.
+Exchange rates are informational estimates only. Actual bank, cash, card, remittance and exchange-counter rates may differ. External providers can fail or change their terms; Finance keeps the last cached observations and marks their age.
 
 ## Balance and planning rules
 
@@ -57,7 +57,7 @@ Financial profile records are stored separately in this browser's local storage.
 
 ## Architecture and runtime
 
-The production entrypoint is `index.html`, which checks HUB membership and then loads `src/moneta/app.js`. The runtime and data-migration boundaries are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The alternate modular finance tree is not yet connected to the published entrypoint; do not extend both application trees or replace the live entrypoint until the current BRL/CAD profile records have a tested, reversible migration path. Historical architecture notes and import mappings are retained separately in [docs/ARCHITECTURE_HISTORY.md](docs/ARCHITECTURE_HISTORY.md), [docs/LEGACY_FEATURE_INVENTORY.md](docs/LEGACY_FEATURE_INVENTORY.md), and [docs/LEGACY_FEATURE_MAPPING.md](docs/LEGACY_FEATURE_MAPPING.md), [docs/HISTORICAL_AUDIT_2026_12_20.md](docs/HISTORICAL_AUDIT_2026_12_20.md), and [docs/HISTORICAL_CHANGELOG.md](docs/HISTORICAL_CHANGELOG.md). They are historical/migration records, not additional runtime implementations.
+The production entrypoint is `index.html`, which checks HUB membership and then loads `src/Finance/app.js`. The runtime and data-migration boundaries are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The alternate modular finance tree is not yet connected to the published entrypoint; do not extend both application trees or replace the live entrypoint until the current BRL/CAD profile records have a tested, reversible migration path. Historical architecture notes and import mappings are retained separately in [docs/ARCHITECTURE_HISTORY.md](docs/ARCHITECTURE_HISTORY.md), [docs/LEGACY_FEATURE_INVENTORY.md](docs/LEGACY_FEATURE_INVENTORY.md), and [docs/LEGACY_FEATURE_MAPPING.md](docs/LEGACY_FEATURE_MAPPING.md), [docs/HISTORICAL_AUDIT_2026_12_20.md](docs/HISTORICAL_AUDIT_2026_12_20.md), and [docs/HISTORICAL_CHANGELOG.md](docs/HISTORICAL_CHANGELOG.md). They are historical/migration records, not additional runtime implementations.
 
 All current development and publication use the `main` branch.
 
