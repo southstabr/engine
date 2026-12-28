@@ -27,7 +27,7 @@ function response(body,status,origin,extra) {
     headers.set("Access-Control-Max-Age","600");
   }
   if (extra) for (const [key,value] of Object.entries(extra)) headers.set(key,String(value));
-  return new Response(JSON.stringify(body),{status,headers});
+  return new Response(status===204?null:JSON.stringify(body),{status,headers});
 }
 function b64url(bytes) {
   let raw = "";
