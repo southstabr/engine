@@ -1,4 +1,3 @@
-const HUB_API_URL="https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech";
 const HUB_SITE_ORIGIN="https://southstabr.github.io";
 let accessLocked=false;
 
@@ -67,31 +66,20 @@ function safeHubDestination(rawUrl,fallbackPath){
  }catch{return new URL(fallbackPath,HUB_SITE_ORIGIN).href;}
 }
 async function requestFinanceAccessToken(){
- const controller=new AbortController();
- const timeout=window.setTimeout(()=>controller.abort(),8000);
- let response;
+ const request=window.SouthstarHubAPI?.request;
+ if(typeof request!=="function")throw Object.assign(new Error("The shared SOUTHSTAR HUB client is unavailable."),{code:"hub_client_unavailable"});
+ let data;
  try{
-  response=await fetch(HUB_API_URL+"/finance/token",{
+  data=await request("/finance/token",{
    method:"POST",
    headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
-   body:"{}",
-   mode:"cors",
-   cache:"no-store",
-   credentials:"include",
-   signal:controller.signal
+   body:"{}"
   });
  }catch(error){
-  throw Object.assign(new Error("SOUTHSTAR HUB could not be reached."),{code:error?.name||"hub_unavailable"});
- }finally{
-  window.clearTimeout(timeout);
+  if(error.status===401)return {authorized:false,reason:"login_required"};
+  if(error.status===403&&error.code==="product_access_required")return {authorized:false,reason:"membership_required"};
+  throw Object.assign(new Error(error.message||"SOUTHSTAR HUB could not verify Finance access."),{status:error.status,code:error.code||"hub_unavailable"});
  }
- let data={};
- try{data=await response.json();}catch{
-  throw Object.assign(new Error("SOUTHSTAR HUB returned an unreadable access response."),{code:"invalid_hub_response"});
- }
- if(response.status===401)return {authorized:false,reason:"login_required"};
- if(response.status===403&&data.error==="product_access_required")return {authorized:false,reason:"membership_required"};
- if(!response.ok)throw Object.assign(new Error(data.message||"SOUTHSTAR HUB could not verify Finance access."),{status:response.status});
  if(typeof data.token!=="string"||data.token.length<100||
     typeof data.userId!=="string"||!/^[0-9a-f-]{36}$/i.test(data.userId)||
     typeof data.expiresAt!=="string"||!Number.isFinite(Date.parse(data.expiresAt))||
