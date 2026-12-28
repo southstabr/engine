@@ -1,7 +1,7 @@
 const ALLOWED_ORIGIN = "https://southstabr.github.io";
 const ISSUER = "southstabr-hub";
 const AUDIENCE = "southstabr-finance";
-const MAX_BODY_BYTES = 1500000;
+const MAX_BODY_BYTES = 8000000;
 const MAX_RECORDS = 12000;
 const MAX_CHUNK = 200;
 const COLLECTIONS = new Set([
@@ -66,7 +66,7 @@ async function readJson(request) {
   }
 }
 async function authenticate(request,env) {
-  const match = /^Bearer ([A-Za-z0-9_-]{20,4096})$/.exec(request.headers.get("authorization") || "");
+  const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/.exec(request.headers.get("authorization") || "");
   if (!match || !env.AUTH_TOKEN_SECRET) return null;
   const parts = match[1].split(".");
   if (parts.length !== 3) return null;
@@ -220,7 +220,10 @@ async function writeProfile(request,env,identity,currency) {
 
   try {
     const previous = await readProfile(env,userId,currency,key);
-    if (previous.profile) await maybeCreateDailyBackup(env,userId,currency,previous,key);
+    const hasExistingProfile = Boolean(previous.profile && previous.revision > 0);
+    const backup = hasExistingProfile
+      ? await maybeCreateDailyBackup(env,userId,currency,previous,key)
+      : null;
     const uploadId = crypto.randomUUID();
     await env.FINANCE_DB.prepare(
       "INSERT INTO finance_staging_uploads(upload_id,user_id,currency,expected_revision,lock_token,record_count) VALUES(?1,?2,?3,?4,?5,?6)"
@@ -256,7 +259,7 @@ async function writeProfile(request,env,identity,currency) {
       ).bind(crypto.randomUUID(),userId,currency,JSON.stringify({records:total,expectedRevision:currentRevision})),
     ];
     await env.FINANCE_DB.batch(finalStatements);
-    return response({ok:true,revision:currentRevision+1,recordCount:total,backupCreated:!!previous.profile},200,ALLOWED_ORIGIN);
+    return response({ok:true,revision:currentRevision+1,recordCount:total,backupCreated:!!backup},200,ALLOWED_ORIGIN);
   } catch (error) {
     await env.FINANCE_DB.prepare("DELETE FROM finance_record_staging WHERE upload_id IN (SELECT upload_id FROM finance_staging_uploads WHERE lock_token=?1)").bind(lockToken).run().catch(()=>{});
     await env.FINANCE_DB.prepare("DELETE FROM finance_staging_uploads WHERE lock_token=?1").bind(lockToken).run().catch(()=>{});
