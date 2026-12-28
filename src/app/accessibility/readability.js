@@ -15,6 +15,12 @@ export function initialiseReadabilityControls(root = document) {
   const levels = ["normal", "large", "xlarge"];
   const current = () => readDisplayPreferences(root.defaultView?.localStorage).textSize;
   const label = root.querySelector("[data-text-size-label]");
+  const onSharedPreferenceChange = event => {
+    if(event.key!=="southstar.preferences.pulse.v1")return;
+    applyDisplayPreferences(root,readDisplayPreferences(root.defaultView?.localStorage));
+    syncLabel();
+  };
+  root.defaultView?.addEventListener("storage",onSharedPreferenceChange);
   const syncLabel = () => { if (label) label.textContent = ({ normal: "100%", large: "140%", xlarge: "200%" })[current()]; };
 
   const onDown = () => {
@@ -34,5 +40,6 @@ export function initialiseReadabilityControls(root = document) {
   return () => {
     down?.removeEventListener("click", onDown);
     up?.removeEventListener("click", onUp);
+    root.defaultView?.removeEventListener("storage",onSharedPreferenceChange);
   };
 }
