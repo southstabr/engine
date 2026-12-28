@@ -2507,6 +2507,11 @@ const ENGLISH_TO_PORTUGUESE = Object.freeze(Object.fromEntries(
 let activeInterfaceLanguage = "en-CA";
 const LANGUAGE_STORAGE_KEY = "spantial.interface-language.v1";
 export function getInterfaceLanguage(storage) {
+  const sharedLanguage=globalThis.window?.SouthstarLanguage?.getLanguage?.();
+  if(["pt-BR","es-AR","en-CA"].includes(sharedLanguage)){
+    activeInterfaceLanguage=sharedLanguage;
+    return sharedLanguage;
+  }
   try {
     const target = storage ?? globalThis.localStorage;
     const central = target?.getItem?.("southstar.language.preference.v1");
