@@ -33,18 +33,21 @@ Este documento descreve as regras que o código actual deve preservar. Não é u
 
 ## Persistência e compatibilidade
 
-1. O esquema canónico actual é V4. Migrações preservam uma cópia do conteúdo de origem antes de substituir o estado.
-2. Dados inválidos não são corrigidos nem descartados silenciosamente.
-3. Cada colecção operacional mantém a compatibilidade com registos legados sem identificador, mas identificadores presentes têm de ser strings não vazias e únicos dentro da colecção.
-4. O estado continua local-first: dados são armazenados no navegador e o utilizador deve exportar backups para cópias externas.
-5. Um erro de gravação não deve ser apresentado como sucesso; a última versão persistida deve ser preservada.
+1. O runtime publicado é `index.html` → `src/moneta/app.js`. Em produção, os perfis financeiros pertencem à conta autenticada e a fonte persistente de verdade é o Cloudflare D1, através do Worker `finance-api`.
+2. O runtime mantém uma cópia de trabalho em memória durante a sessão. Essa memória não substitui a gravação remota: uma alteração só pode ser apresentada como guardada depois de a sincronização D1 ser confirmada. Conflitos e falhas permanecem estados explícitos.
+3. O conteúdo remoto de perfis e registos é cifrado antes de ser persistido no D1. O esquema remoto mantém perfis, registos, backups, auditoria e operações idempotentes separados por utilizador e moeda.
+4. O conteúdo legado encontrado no navegador é tratado como origem de migração, não como armazenamento activo em produção. A importação exige decisão explícita, gravação remota, leitura de verificação e só depois remove as chaves exactas que foram importadas. Outros formatos legados não reconhecidos permanecem preservados.
+5. Em `localhost` e `127.0.0.1`, o runtime pode usar armazenamento local para desenvolvimento e testes; esta excepção não se aplica ao domínio publicado.
+6. O formato V4 pertence à árvore modular alternativa em `src/app.js`, `src/application/`, `src/domain/` e `src/infrastructure/`. Essa árvore não é o runtime servido pelo entrypoint publicado e não deve ser confundida com o formato de perfil V2 utilizado por `src/moneta/` nem com as migrações SQL do D1.
+7. Dados inválidos não são corrigidos nem descartados silenciosamente. Um erro de gravação não deve ser apresentado como sucesso; a última versão persistida deve ser preservada.
+8. Valores monetários usam inteiros seguros em centavos. A separação por moeda não converte saldos automaticamente nem mistura perfis BRL, CAD e USD.
 
 ## Limitações confirmadas
 
-- A configuração `retentionEnabled` / `retentionMonths: 36` existe, mas um processo de arquivo/expurgo de 36 meses ainda não foi implementado e validado. Não assumir que a retenção está operacional.
+- A configuração `retentionEnabled` / `retentionMonths: 36` pertence à árvore modular alternativa; um processo de arquivo/expurgo de 36 meses ainda não foi implementado e validado. Não assumir que a retenção está operacional no runtime publicado.
 - A validação estrutural cobre as colecções, identificadores e regras canónicas principais; não constitui ainda um esquema semântico completo para os 200 formulários ou todas as relações entre áreas.
 - A compatibilidade de navegador testada automaticamente continua centrada em Chromium. Firefox, WebKit e auditoria automatizada completa de leitores de ecrã não foram validados nesta tranche.
 
 ## Verificação
 
-Os testes unitários/regressão executados no commit `febcfb24e2421eee8a2329728e90341ed80c15a1` concluíram com 137 aprovados e zero falhas; a validação sintáctica e a publicação Pages também passaram. Os testes E2E do fluxo de resgate estão adicionados, mas não devem ser considerados aprovados até o workflow Playwright terminar com sucesso.
+O workflow de Finance na `MAIN` executou com sucesso `npm test`, `npm run check` e `npm run test:e2e` no commit de alinhamento arquitectural de 28 de Dezembro de 2026. A aprovação desses testes cobre o código e os fluxos incluídos no workflow; não substitui a validação de navegadores adicionais nem comprova funcionalidades que não façam parte do runtime publicado.
