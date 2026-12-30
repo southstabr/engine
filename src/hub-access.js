@@ -1,4 +1,5 @@
 const HUB_SITE_ORIGIN="https://southstabr.github.io";
+const FINANCE_ACCESS_KEY="southstabr.area.finance.access";
 let accessLocked=false;
 
 const styles=`
@@ -76,14 +77,20 @@ async function requestFinanceAccessToken(){
    body:"{}"
   });
  }catch(error){
+  const reason=error.data?.reason;
   if(error.status===401)return {authorized:false,reason:"login_required"};
-  if(error.status===403&&error.code==="product_access_required")return {authorized:false,reason:"membership_required"};
+  if(error.status===403&&(reason==="family_area_disabled"||reason==="family_product_access_disabled"||error.code==="family_area_disabled"||error.code==="family_product_access_disabled"))
+    return {authorized:false,reason:reason||error.code,message:error.message||error.data?.message};
+  if(error.status===403&&error.code==="product_access_required")
+    return {authorized:false,reason:"payment_required",message:error.message||error.data?.message};
+  if(error.status===503&&(reason==="area_temporarily_unavailable"||reason==="area_registry_unavailable"||error.code==="area_temporarily_unavailable"||error.code==="finance_read_write_restricted"))
+    return {authorized:false,reason:"area_temporarily_unavailable",message:error.message||error.data?.message,retryAfter:error.data?.operations?.retryAfter};
   throw Object.assign(new Error(error.message||"SOUTHSTAR HUB could not verify Finance access."),{status:error.status,code:error.code||"hub_unavailable"});
  }
  if(typeof data.token!=="string"||data.token.length<100||
     typeof data.userId!=="string"||!/^[0-9a-f-]{36}$/i.test(data.userId)||
     typeof data.expiresAt!=="string"||!Number.isFinite(Date.parse(data.expiresAt))||
-    data.scope!=="finance:readwrite"){
+    data.scope!=="finance:readwrite"||data.accessKey!==FINANCE_ACCESS_KEY){
   throw Object.assign(new Error("SOUTHSTAR HUB returned an invalid Finance access token."),{code:"invalid_hub_token"});
  }
  return {...data,authorized:true};
@@ -102,17 +109,27 @@ async function waitForInitialHubDecision(){
 }
 function denyAndRedirect(decision){
  const loginRequired=decision.reason==="login_required";
- const target=safeHubDestination(decision.redirectUrl,loginRequired?"/account/":"/renewal/");
+ const paymentRequired=decision.reason==="payment_required"||decision.reason==="membership_required";
+ const familyDisabled=decision.reason==="family_area_disabled"||decision.reason==="family_product_access_disabled";
+ const unavailable=decision.reason==="area_temporarily_unavailable"||decision.reason==="area_registry_unavailable";
+ const target=safeHubDestination(decision.redirectUrl,loginRequired||familyDisabled||unavailable?"/account/":"/renewal/");
  const description=loginRequired
   ?"Sign in to your SOUTHSTAR HUB account before opening Finance. This application will not start without HUB authorisation."
-  :"Your SOUTHSTAR membership does not currently include active access to Finance. Renew it in the HUB to continue. Your saved local data has not been changed.";
+  :familyDisabled
+   ?"The Family owner has not granted Finance access to this guest account. Ask the owner to enable this area. Your financial records have not been changed."
+   :unavailable
+    ?(decision.message||"Finance is temporarily unavailable while Southstabr protects service capacity. Your financial records remain in D1 and have not been changed.")
+    :paymentRequired
+     ?"Your SOUTHSTABR membership does not currently include Finance. Review your plan in the HUB to continue."
+     :(decision.message||"The HUB has not confirmed Finance access. The application will remain closed until access is verified.");
  showGate(
   "Access denied",
   description,
-  loginRequired?"HUB SIGN-IN REQUIRED":"MEMBERSHIP RENEWAL REQUIRED",
+  loginRequired?"HUB SIGN-IN REQUIRED":familyDisabled?"FAMILY AREA ACCESS DISABLED":unavailable?"AREA TEMPORARILY UNAVAILABLE":paymentRequired?"MEMBERSHIP ACCESS REQUIRED":"HUB ACCESS NOT VERIFIED",
   target,
-  loginRequired?"Sign in at SOUTHSTAR HUB":"Renew membership at SOUTHSTAR HUB"
+  loginRequired?"Sign in at SOUTHSTAR HUB":paymentRequired?"Review membership at SOUTHSTAR HUB":"Open SOUTHSTAR HUB"
  );
+ if(!loginRequired&&!paymentRequired)return;
  try{
   window.location.replace(target);
   window.setTimeout(()=>{
@@ -122,11 +139,12 @@ function denyAndRedirect(decision){
     const copy=document.querySelector(".hub-membership-card p");
     if(copy)copy.textContent=loginRequired
      ?"SOUTHSTAR HUB sign-in could not be opened automatically. Use the button below to continue."
-     :"SOUTHSTAR HUB renewal could not be opened automatically. Use the button below to continue.";
+     :"The membership page could not be opened automatically. Use the button below to continue.";
    }
   },1800);
  }catch{}
 }
+
 function denyIfHubUnavailable(){
  const target=new URL("/account/",HUB_SITE_ORIGIN).href;
  showGate(
