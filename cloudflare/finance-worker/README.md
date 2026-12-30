@@ -11,6 +11,15 @@ This Worker is the application API for Finance personal records. It uses the `so
 - Individual profile records and backup snapshots are encrypted with AES-256-GCM before D1 persistence.
 - The dicionary application is intentionally not connected to this Worker or D1.
 
+## Cross-session write protection
+
+- A signed session identifier is required for every Finance write.
+- One active write lease is allowed per account across authenticated sessions. The lease covers profile saves, imports and manual backup creation; read-only requests remain available.
+- A second session's write is rejected with HTTP 409 before staging or changing Finance records. A duplicate write in the same session is also rejected, but is not classified as a cross-session occurrence.
+- Leases expire after 180 seconds to recover from abandoned requests and are released in `finally` after an operation completes.
+- Verified cross-session conflicts are signed with the shared HUB secret and reported to Southstabr Core. The Core review workflow, not the Finance browser, decides whether an occurrence is confirmed.
+- D1 migration `0004_write_concurrency.sql` creates the lease and durable conflict-evidence tables. `/health` remains unavailable until the migration and required secrets are ready.
+
 ## Endpoints
 
 - `GET /health` — D1 readiness, no account data.
