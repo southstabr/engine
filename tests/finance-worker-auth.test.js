@@ -39,6 +39,7 @@ test("valid HUB-signed Finance JWTs are verified locally before Core rechecks cu
     const identity=await authenticate(request(token),{AUTH_TOKEN_SECRET:SECRET});
     assert.equal(identity.userId,USER_ID);
     assert.equal(identity.sessionId,SESSION_ID);
+    assert.equal(identity.accessKey,"southstabr.area.finance.access");
     assert.ok(Date.parse(identity.expiresAt)>Date.now());
     assert.equal(networkCalls,1);
   }finally{globalThis.fetch=originalFetch;}
@@ -80,6 +81,7 @@ test("opaque legacy tokens alone use the temporary HUB verification route",async
     const identity=await authenticate(request("A".repeat(64)),{AUTH_TOKEN_SECRET:SECRET});
     assert.equal(identity.userId,USER_ID);
     assert.equal(identity.sessionId,SESSION_ID);
+    assert.equal(identity.accessKey,"southstabr.area.finance.access");
     assert.equal(calls,1);
   }finally{globalThis.fetch=originalFetch;}
 });
