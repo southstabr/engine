@@ -81,7 +81,15 @@ test("a cross-session Finance write is blocked and reported as evidence to Core"
   const calls=[];
   globalThis.fetch=async(url,options)=>{
     calls.push({url:String(url),options});
-    return new Response(JSON.stringify({ok:true,recorded:true}),{status:200,headers:{"Content-Type":"application/json"}});
+    if(String(url).endsWith("/finance/token/verify")){
+      const token=String(options.headers.Authorization).replace(/^Bearer /,"");
+      const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
+      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200,headers:{"Content-Type":"application/json"}});
+    }
+    if(String(url).endsWith("/commercial/write-conflict")){
+      return new Response(JSON.stringify({ok:true,recorded:true}),{status:200,headers:{"Content-Type":"application/json"}});
+    }
+    throw new Error("Unexpected Core endpoint: "+url);
   };
   try{
     const response=await route(writeRequest(REQUESTING_SESSION),env);
@@ -90,9 +98,10 @@ test("a cross-session Finance write is blocked and reported as evidence to Core"
     assert.equal(body.error,"concurrent_session_write");
     assert.equal(body.evidenceRecorded,true);
     assert.equal(body.evidenceReportStatus,"reported");
-    assert.equal(calls.length,1);
-    assert.match(calls[0].url,/\/commercial\/write-conflict$/);
-    assert.ok(calls[0].options.headers["X-Southstabr-Signature"]);
+    assert.equal(calls.length,2);
+    const conflictCall=calls.find(call=>call.url.endsWith("/commercial/write-conflict"));
+    assert.ok(conflictCall);
+    assert.ok(conflictCall.options.headers["X-Southstabr-Signature"]);
     assert.ok(queries.some(item=>item.sql.includes("INSERT INTO finance_write_conflicts")));
     assert.equal(queries.some(item=>item.sql.includes("INSERT INTO finance_record_staging")),false);
     assert.equal(queries.some(item=>item.sql.includes("DELETE FROM finance_records")),false);
@@ -105,13 +114,21 @@ test("a duplicate write from the same session is blocked without becoming a cros
   const {env,queries}=mockConflictEnvironment(REQUESTING_SESSION);
   const originalFetch=globalThis.fetch;
   let networkCalls=0;
-  globalThis.fetch=async()=>{networkCalls+=1;throw new Error("same-session retry must not be reported as cross-session use");};
+  globalThis.fetch=async(url,options)=>{
+    networkCalls+=1;
+    if(String(url).endsWith("/finance/token/verify")){
+      const token=String(options.headers.Authorization).replace(/^Bearer /,"");
+      const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
+      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+    }
+    throw new Error("same-session retry must not be reported as cross-session use");
+  };
   try{
     const response=await route(writeRequest(REQUESTING_SESSION),env);
     const body=await response.json();
     assert.equal(response.status,409);
     assert.equal(body.error,"write_in_progress");
-    assert.equal(networkCalls,0);
+    assert.equal(networkCalls,1);
     assert.equal(queries.some(item=>item.sql.includes("INSERT INTO finance_write_conflicts")),false);
   }finally{
     globalThis.fetch=originalFetch;
@@ -120,13 +137,21 @@ test("a duplicate write from the same session is blocked without becoming a cros
 
 test("read-only profile requests do not acquire or inspect write leases",async()=>{
   const {env,queries}=mockConflictEnvironment();
-  const request=new Request("https://finance-api.southstabr-api.workers.dev/v1/finance/profile?currency=BRL",{
-    headers:{Authorization:"Bearer "+signedToken(REQUESTING_SESSION),Origin:"https://southstabr.github.io"}
-  });
-  const response=await route(request,env);
-  assert.equal(response.status,200);
-  assert.equal(queries.some(item=>item.sql.includes("finance_write_leases")),false);
-  assert.equal(queries.some(item=>item.sql.includes("finance_write_conflicts")),false);
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(_url,options)=>{
+    const token=String(options.headers.Authorization).replace(/^Bearer /,"");
+    const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
+    return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+  };
+  try{
+    const request=new Request("https://finance-api.southstabr-api.workers.dev/v1/finance/profile?currency=BRL",{
+      headers:{Authorization:"Bearer "+signedToken(REQUESTING_SESSION),Origin:"https://southstabr.github.io"}
+    });
+    const response=await route(request,env);
+    assert.equal(response.status,200);
+    assert.equal(queries.some(item=>item.sql.includes("finance_write_leases")),false);
+    assert.equal(queries.some(item=>item.sql.includes("finance_write_conflicts")),false);
+  }finally{globalThis.fetch=originalFetch;}
 });
 
 test("the D1 migration creates expiring per-account leases and durable conflict evidence",async()=>{
