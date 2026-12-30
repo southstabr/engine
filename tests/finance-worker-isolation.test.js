@@ -101,7 +101,7 @@ test("an invalid or missing signed token fails closed before any D1 query",async
   const {env,queries}=mockEnv();
   const request=new Request(
     "https://finance-api.southstabr-api.workers.dev/v1/finance/profile?currency=BRL",
-    {headers:{Origin:"https://southstabr.github.io",Authorization:"Bearer "+"A".repeat(64)}}
+    {headers:{Origin:"https://southstabr.github.io",Authorization:"Bearer "+"invalid."+"A".repeat(40)+".invalid"}}
   );
   const response=await route(request,env);
   assert.equal(response.status,401);
