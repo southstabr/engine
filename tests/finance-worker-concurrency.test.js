@@ -84,7 +84,7 @@ test("a cross-session Finance write is blocked and reported as evidence to Core"
     if(String(url).endsWith("/finance/token/verify")){
       const token=String(options.headers.Authorization).replace(/^Bearer /,"");
       const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
-      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200,headers:{"Content-Type":"application/json"}});
+      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200,headers:{"Content-Type":"application/json"}});
     }
     if(String(url).endsWith("/commercial/write-conflict")){
       return new Response(JSON.stringify({ok:true,recorded:true}),{status:200,headers:{"Content-Type":"application/json"}});
@@ -119,7 +119,7 @@ test("a duplicate write from the same session is blocked without becoming a cros
     if(String(url).endsWith("/finance/token/verify")){
       const token=String(options.headers.Authorization).replace(/^Bearer /,"");
       const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
-      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+      return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
     }
     throw new Error("same-session retry must not be reported as cross-session use");
   };
@@ -141,7 +141,7 @@ test("read-only profile requests do not acquire or inspect write leases",async()
   globalThis.fetch=async(_url,options)=>{
     const token=String(options.headers.Authorization).replace(/^Bearer /,"");
     const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
-    return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+    return new Response(JSON.stringify({authenticated:true,userId:claims.sub,sessionId:claims.sid,scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
   };
   try{
     const request=new Request("https://finance-api.southstabr-api.workers.dev/v1/finance/profile?currency=BRL",{
