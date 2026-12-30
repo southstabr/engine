@@ -1,5 +1,7 @@
 const ALLOWED_ORIGIN = "https://southstabr.github.io";
 const HUB_VERIFY_URL = "https://br-wild-sun-bmuy3nn2-hubapi.compute.c-18.us-east-1.aws.neon.tech/finance/token/verify";
+const HUB_WRITE_CONFLICT_URL = HUB_VERIFY_URL.replace("/finance/token/verify","/commercial/write-conflict");
+const WRITE_LEASE_MS = 180000;
 const MAX_BODY_BYTES = 8000000;
 const MAX_RECORDS = 12000;
 const MAX_CHUNK = 200;
@@ -104,38 +106,37 @@ export async function authenticate(request,env) {
   const match = /^Bearer ([A-Za-z0-9_.-]{40,2048})$/.exec(request.headers.get("authorization") || "");
   if (!match) return null;
   const token=match[1];
-  // New tokens are verified locally. Their 120-second lifetime bounds account
-  // suspension, session revocation and entitlement-change propagation.
-  if(token.includes("."))return verifySignedFinanceToken(token,env);
-  // Temporary compatibility for already-issued opaque tokens. This path is
-  // removed after all clients have moved to signed tokens and the old TTL ends.
+  if(token.includes(".")){
+    const localIdentity=await verifySignedFinanceToken(token,env);
+    if(!localIdentity)return null;
+  }
   let verified;
   try {
     verified = await fetch(HUB_VERIFY_URL,{
       method:"POST",
-      headers:{
-        "Authorization":"Bearer "+token,
-        "Content-Type":"application/json",
-        "Cache-Control":"no-store"
-      },
+      headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Cache-Control":"no-store"},
       body:"{}",
       redirect:"error"
     });
   } catch {
     throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
   }
-  if (verified.status===401 || verified.status===403) return null;
-  if (!verified.ok) throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
   let identity;
-  try { identity=await verified.json(); } catch {
+  try{identity=await verified.json();}catch{
     throw Object.assign(new Error("The HUB returned an invalid Finance identity response."),{status:503});
   }
-  if(identity.authenticated!==true ||
-     typeof identity.userId!=="string" ||
-     !/^[0-9a-f-]{36}$/i.test(identity.userId) ||
-     identity.scope!=="finance:readwrite") return null;
-  return {userId:identity.userId,expiresAt:identity.expiresAt};
+  if(verified.status===401)return null;
+  if(verified.status===403){
+    if(identity?.error==="account_restricted")throw Object.assign(new Error("This account's contracted modules are temporarily restricted. The dashboard and contest tools remain available in Southstabr Core."),{status:423});
+    return null;
+  }
+  if(!verified.ok)throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
+  if(identity.authenticated!==true||typeof identity.userId!=="string"||!/^[0-9a-f-]{36}$/i.test(identity.userId)||
+     typeof identity.sessionId!=="string"||!/^[0-9a-f-]{36}$/i.test(identity.sessionId)||identity.scope!=="finance:readwrite")
+    return null;
+  return {userId:identity.userId,sessionId:identity.sessionId,expiresAt:identity.expiresAt};
 }
+
 async function encryptionKey(env) {
   if (!env.FINANCE_DATA_ENCRYPTION_KEY) throw new Error("Finance encryption key is unavailable.");
   const raw = fromB64url(env.FINANCE_DATA_ENCRYPTION_KEY);
@@ -222,6 +223,105 @@ async function maybeCreateDailyBackup(env,userId,currency,snapshot,key) {
   if (recent) return null;
   return storeBackup(env,userId,currency,snapshot,key,"automatic");
 }
+async function signWriteConflict(env,timestamp,rawBody) {
+  if(typeof env.AUTH_TOKEN_SECRET!=="string"||env.AUTH_TOKEN_SECRET.length<32)
+    throw Object.assign(new Error("The Core write-conflict verification key is unavailable."),{status:503});
+  const key=await crypto.subtle.importKey("raw",encoder.encode(env.AUTH_TOKEN_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const signature=await crypto.subtle.sign("HMAC",key,encoder.encode(timestamp+"."+rawBody));
+  return hex(new Uint8Array(signature));
+}
+
+async function sendWriteConflictToCore(env,conflict) {
+  const timestamp=String(Date.now()),rawBody=JSON.stringify(conflict);
+  const signature=await signWriteConflict(env,timestamp,rawBody);
+  const result=await fetch(HUB_WRITE_CONFLICT_URL,{
+    method:"POST",
+    headers:{
+      "Content-Type":"application/json","Cache-Control":"no-store",
+      "X-Southstabr-Timestamp":timestamp,"X-Southstabr-Signature":signature
+    },
+    body:rawBody,redirect:"error"
+  });
+  const payload=await result.json().catch(()=>({}));
+  if(!result.ok)throw Object.assign(new Error(payload?.message||"The Core API could not record the concurrent write evidence."),{status:result.status});
+  return payload;
+}
+
+async function releaseWriteLease(env,identity,operationId) {
+  await env.FINANCE_DB.prepare(
+    "DELETE FROM finance_write_leases WHERE user_id=?1 AND session_id=?2 AND operation_id=?3"
+  ).bind(identity.userId,identity.sessionId,operationId).run().catch(error=>{
+    console.error("Finance write lease release failed",{code:error?.name||"lease_release_error"});
+  });
+}
+
+async function acquireWriteLease(env,identity,currency,operationId,operationType) {
+  if(!safeId(identity.sessionId,80))
+    throw Object.assign(new Error("The authenticated Finance session could not be identified."),{status:503});
+  const now=new Date().toISOString();
+  const expiresAt=new Date(Date.now()+WRITE_LEASE_MS).toISOString();
+  const acquire=()=>env.FINANCE_DB.prepare(
+    "INSERT INTO finance_write_leases(user_id,session_id,operation_id,operation_type,currency,acquired_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(user_id) DO UPDATE SET session_id=excluded.session_id,operation_id=excluded.operation_id,operation_type=excluded.operation_type,currency=excluded.currency,acquired_at=excluded.acquired_at,expires_at=excluded.expires_at WHERE finance_write_leases.expires_at<=?6 RETURNING user_id"
+  ).bind(identity.userId,identity.sessionId,operationId,operationType,currency,now,expiresAt).first();
+  if(await acquire())return {ok:true};
+  const active=await env.FINANCE_DB.prepare(
+    "SELECT session_id,operation_id,operation_type,currency,expires_at FROM finance_write_leases WHERE user_id=?1 AND expires_at>?2"
+  ).bind(identity.userId,now).first();
+  if(!active){
+    if(await acquire())return {ok:true};
+    return {ok:false,response:response({error:"write_in_progress",message:"Another Finance operation is being finalised. Reload and retry."},409,ALLOWED_ORIGIN)};
+  }
+  if(active.session_id===identity.sessionId)
+    return {ok:false,response:response({error:"write_in_progress",message:"This session already has a Finance write in progress. Wait for it to finish before retrying."},409,ALLOWED_ORIGIN)};
+  const conflict={
+    userId:identity.userId,activeSessionId:active.session_id,requestingSessionId:identity.sessionId,
+    activeOperationId:active.operation_id,operationId,operationType,currency
+  };
+  const conflictKey=await checksum(conflict);
+  const inserted=await env.FINANCE_DB.prepare(
+    "INSERT INTO finance_write_conflicts(conflict_key,user_id,active_session_id,requesting_session_id,active_operation_id,operation_id,operation_type,currency,detected_at,report_status) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,'pending') ON CONFLICT(conflict_key) DO NOTHING RETURNING conflict_key"
+  ).bind(conflictKey,identity.userId,active.session_id,identity.sessionId,active.operation_id,operationId,operationType,currency,now).first();
+  let reportStatus="already_recorded";
+  if(inserted){
+    try{
+      await sendWriteConflictToCore(env,conflict);
+      reportStatus="reported";
+      await env.FINANCE_DB.prepare(
+        "UPDATE finance_write_conflicts SET report_status='reported',reported_at=?2,report_result='accepted' WHERE conflict_key=?1"
+      ).bind(conflictKey,new Date().toISOString()).run();
+    }catch(error){
+      reportStatus="failed";
+      await env.FINANCE_DB.prepare(
+        "UPDATE finance_write_conflicts SET report_status='failed',report_result=?2 WHERE conflict_key=?1"
+      ).bind(conflictKey,String(error?.status||error?.name||"report_failed").slice(0,120)).run().catch(()=>{});
+      console.error("Finance write conflict report failed",{code:error?.name||"conflict_report_error"});
+    }
+  }else{
+    const prior=await env.FINANCE_DB.prepare(
+      "SELECT report_status FROM finance_write_conflicts WHERE conflict_key=?1"
+    ).bind(conflictKey).first();
+    if(prior?.report_status==="failed"){
+      try{
+        await sendWriteConflictToCore(env,conflict);
+        reportStatus="reported";
+        await env.FINANCE_DB.prepare(
+          "UPDATE finance_write_conflicts SET report_status='reported',reported_at=?2,report_result='accepted' WHERE conflict_key=?1"
+        ).bind(conflictKey,new Date().toISOString()).run();
+      }catch(error){
+        reportStatus="failed";
+        await env.FINANCE_DB.prepare("UPDATE finance_write_conflicts SET report_result=?2 WHERE conflict_key=?1")
+          .bind(conflictKey,String(error?.status||error?.name||"report_failed").slice(0,120)).run().catch(()=>{});
+      }
+    }
+  }
+  return {ok:false,response:response({
+    error:"concurrent_session_write",
+    message:"Another authenticated session is currently writing to this account. This write was blocked to protect your data.",
+    evidenceRecorded:reportStatus==="reported"||reportStatus==="already_recorded",
+    evidenceReportStatus:reportStatus
+  },409,ALLOWED_ORIGIN)};
+}
+
 async function writeProfile(request,env,identity,currency) {
   const body = await readJson(request);
   if (!body.profile || typeof body.profile !== "object" || body.profile.currency !== currency ||
@@ -257,6 +357,10 @@ async function writeProfile(request,env,identity,currency) {
     }
   }
   if (total > MAX_RECORDS) return response({error:"too_many_records",limit:MAX_RECORDS},413,ALLOWED_ORIGIN);
+  const operationType=body.operationType==="import"?"import":"profile_save";
+  const lease=await acquireWriteLease(env,identity,currency,body.operationId,operationType);
+  if(!lease.ok)return lease.response;
+  try {
   const key = await encryptionKey(env);
   const userId = identity.userId;
   const placeholder = await encryptValue({},profileAad(userId,currency),key);
@@ -331,6 +435,9 @@ async function writeProfile(request,env,identity,currency) {
     await env.FINANCE_DB.prepare("UPDATE finance_profiles SET lock_token=NULL,lock_expires_at=NULL WHERE user_id=?1 AND currency=?2 AND lock_token=?3").bind(userId,currency,lockToken).run().catch(()=>{});
     throw error;
   }
+  } finally {
+    await releaseWriteLease(env,identity,body.operationId);
+  }
 }
 async function createManualBackup(request,env,identity,currency) {
   const operationId=request.headers.get("X-Request-ID")||"";
@@ -343,6 +450,9 @@ async function createManualBackup(request,env,identity,currency) {
     try{return response(JSON.parse(prior.result_json),200,ALLOWED_ORIGIN);}
     catch{return response({error:"idempotency_result_invalid"},500,ALLOWED_ORIGIN);}
   }
+  const lease=await acquireWriteLease(env,identity,currency,operationId,"manual_backup");
+  if(!lease.ok)return lease.response;
+  try {
   const key=await encryptionKey(env);
   const snapshot=await readProfile(env,identity.userId,currency,key);
   if(!snapshot.profile)return response({error:"finance_profile_not_found"},404,ALLOWED_ORIGIN);
@@ -374,6 +484,9 @@ async function createManualBackup(request,env,identity,currency) {
       try{return response(JSON.parse(committed.result_json),200,ALLOWED_ORIGIN);}catch{}
     }
     throw error;
+  }
+  } finally {
+    await releaseWriteLease(env,identity,operationId);
   }
 }
 async function listBackups(env,identity,currency) {
@@ -511,7 +624,8 @@ export async function route(request,env) {
       ).all();
       const required = [
         "finance_profiles","finance_records","finance_backups","finance_audit_log",
-        "finance_staging_uploads","finance_record_staging","finance_schema_migrations","finance_sync_operations"
+        "finance_staging_uploads","finance_record_staging","finance_schema_migrations","finance_sync_operations",
+        "finance_write_leases","finance_write_conflicts"
       ];
       const present = new Set((schema.results || []).map(row=>row.name));
       const missing = required.filter(name=>!present.has(name));
@@ -520,7 +634,7 @@ export async function route(request,env) {
       ).first();
       await encryptionKey(env);
       const tokenVerification=typeof env.AUTH_TOKEN_SECRET==="string"&&env.AUTH_TOKEN_SECRET.length>=32?"ready":"missing";
-      if (missing.length || migration?.version !== "2026_12_28_003" || tokenVerification!=="ready") {
+      if (missing.length || migration?.version !== "2026_12_30_001" || tokenVerification!=="ready") {
         return response({
           ok:false,
           service:"SOUTHSTABR Finance API",
