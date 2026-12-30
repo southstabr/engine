@@ -94,21 +94,23 @@ export async function verifySignedFinanceToken(token,env) {
   const now=Math.floor(Date.now()/1000);
   if(claims.iss!=="southstabr-hub"||claims.aud!=="southstabr-finance"||
      claims.scope!=="finance:readwrite"||
+     (claims.area_access_key!==undefined&&claims.area_access_key!=="southstabr.area.finance.access")||
      typeof claims.sub!=="string"||!/^[0-9a-f-]{36}$/i.test(claims.sub)||
      typeof claims.sid!=="string"||!/^[0-9a-f-]{36}$/i.test(claims.sid)||
      !Number.isInteger(claims.iat)||!Number.isInteger(claims.exp)||
      claims.iat>now+30||claims.exp<=now||
      claims.exp<=claims.iat||claims.exp-claims.iat>120||
      typeof claims.jti!=="string"||claims.jti.length<16||claims.jti.length>80)return null;
-  return {userId:claims.sub,sessionId:claims.sid,expiresAt:new Date(claims.exp*1000).toISOString()};
+  return {userId:claims.sub,sessionId:claims.sid,accessKey:claims.area_access_key||"southstabr.area.finance.access",expiresAt:new Date(claims.exp*1000).toISOString()};
 }
 export async function authenticate(request,env) {
   const match = /^Bearer ([A-Za-z0-9_.-]{40,2048})$/.exec(request.headers.get("authorization") || "");
   if (!match) return null;
   const token=match[1];
+  let localIdentity=null;
   if(token.includes(".")){
-    const localIdentity=await verifySignedFinanceToken(token,env);
-    if(!localIdentity)return null;
+    localIdentity=await verifySignedFinanceToken(token,env);
+    if(!localIdentity||localIdentity.accessKey!=="southstabr.area.finance.access")return null;
   }
   let verified;
   try {
@@ -128,13 +130,19 @@ export async function authenticate(request,env) {
   if(verified.status===401)return null;
   if(verified.status===403){
     if(identity?.error==="account_restricted")throw Object.assign(new Error("This account's contracted modules are temporarily restricted. The dashboard and contest tools remain available in Southstabr Core."),{status:423});
+    if(identity?.error==="family_area_disabled"||identity?.error==="family_product_access_disabled")
+      throw Object.assign(new Error(identity.message||"The Family owner has disabled Finance for this guest account."),{status:403});
     return null;
   }
-  if(!verified.ok)throw Object.assign(new Error("The HUB could not verify Finance access."),{status:503});
+  if(!verified.ok){
+    const status=verified.status===503?503:503;
+    throw Object.assign(new Error(identity?.message||"The HUB could not verify Finance access."),{status,code:identity?.error||"hub_unavailable"});
+  }
   if(identity.authenticated!==true||typeof identity.userId!=="string"||!/^[0-9a-f-]{36}$/i.test(identity.userId)||
-     typeof identity.sessionId!=="string"||!/^[0-9a-f-]{36}$/i.test(identity.sessionId)||identity.scope!=="finance:readwrite")
+     typeof identity.sessionId!=="string"||!/^[0-9a-f-]{36}$/i.test(identity.sessionId)||identity.scope!=="finance:readwrite"||
+     identity.accessKey!=="southstabr.area.finance.access")
     return null;
-  return {userId:identity.userId,sessionId:identity.sessionId,expiresAt:identity.expiresAt};
+  return {userId:identity.userId,sessionId:identity.sessionId,accessKey:identity.accessKey,expiresAt:identity.expiresAt};
 }
 
 async function encryptionKey(env) {
