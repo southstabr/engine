@@ -14,7 +14,7 @@ globalThis.fetch=async(_url,options)=>{
   const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
   return new Response(JSON.stringify({
     authenticated:true,userId:claims.sub,sessionId:claims.sid,
-    scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()
+    scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()
   }),{status:200,headers:{"Content-Type":"application/json"}});
 };
 after(()=>{globalThis.fetch=originalFetch;});
