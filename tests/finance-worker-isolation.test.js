@@ -1,4 +1,4 @@
-import test from "node:test";
+import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {createHmac,randomUUID} from "node:crypto";
 import {route} from "../cloudflare/finance-worker/index.js";
@@ -8,6 +8,16 @@ const USER_A="3b241101-e2bb-4255-8caf-4136c566a962";
 const USER_B="8a5f1c42-8c77-4e7d-8c4d-7a5b7c2e3f10";
 const USER_ATTACKER="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const ENCRYPTION_KEY=Buffer.alloc(32,7).toString("base64url");
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async(_url,options)=>{
+  const token=String(options?.headers?.Authorization||"").replace(/^Bearer /,"");
+  const claims=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString("utf8"));
+  return new Response(JSON.stringify({
+    authenticated:true,userId:claims.sub,sessionId:claims.sid,
+    scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()
+  }),{status:200,headers:{"Content-Type":"application/json"}});
+};
+after(()=>{globalThis.fetch=originalFetch;});
 
 function signedToken(userId){
   const now=Math.floor(Date.now()/1000);
