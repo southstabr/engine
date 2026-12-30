@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
 const source=await readFile(new URL("../src/hub-access.js",import.meta.url),"utf8");
+const worker=await readFile(new URL("../cloudflare/finance-worker/index.js",import.meta.url),"utf8");
 
 test("Finance requests its canonical stable area access key before acquiring a token",()=>{
  assert.match(source,/const FINANCE_ACCESS_KEY="southstabr\.area\.finance\.access"/);
@@ -19,6 +20,7 @@ test("Family restrictions and temporary outages are not misreported as a payment
  assert.match(source,/if\(!loginRequired&&!paymentRequired\)return/);
 });
 test("Finance local and remote verification both bind signed tokens to the Finance key",()=>{
- const worker=source;
- assert.match(worker,/FINANCE_ACCESS_KEY/);
+ assert.match(worker,/claims\.area_access_key!==undefined&&claims\.area_access_key!=="southstabr\.area\.finance\.access"/);
+ assert.match(worker,/identity\.accessKey!=="southstabr\.area\.finance\.access"/);
+ assert.match(worker,/accessKey:claims\.area_access_key/);
 });
