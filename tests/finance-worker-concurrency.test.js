@@ -147,18 +147,20 @@ test("the D1 migration creates expiring per-account leases and durable conflict 
 
 test("Finance readiness fails closed until the concurrency migration is installed",async()=>{
   const {env}=mockConflictEnvironment();
-  env.FINANCE_DB.prepare=sql=>({
-    sql,
-    bind(){return {
+  env.FINANCE_DB.prepare=sql=>{
+    const statement={
+      sql,
       async first(){
         if(sql==="SELECT 1")return {ok:1};
         if(sql.includes("SELECT version FROM finance_schema_migrations"))return {version:"2026_12_28_003"};
         return null;
       },
       async all(){return {results:[]};},
-      async run(){return {meta:{changes:0}};}
-    };}
-  });
+      async run(){return {meta:{changes:0}};},
+      bind(){return statement;}
+    };
+    return statement;
+  };
   const response=await route(new Request("https://finance-api.southstabr-api.workers.dev/health"),env);
   assert.equal(response.status,503);
   const body=await response.json();
