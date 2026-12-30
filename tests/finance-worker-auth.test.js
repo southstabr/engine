@@ -65,11 +65,12 @@ test("opaque legacy tokens alone use the temporary HUB verification route",async
   globalThis.fetch=async(_url,options)=>{
     calls+=1;
     assert.equal(options.method,"POST");
-    return new Response(JSON.stringify({authenticated:true,userId:USER_ID,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+    return new Response(JSON.stringify({authenticated:true,userId:USER_ID,sessionId:SESSION_ID,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
   };
   try{
     const identity=await authenticate(request("A".repeat(64)),{AUTH_TOKEN_SECRET:SECRET});
     assert.equal(identity.userId,USER_ID);
+    assert.equal(identity.sessionId,SESSION_ID);
     assert.equal(calls,1);
   }finally{globalThis.fetch=originalFetch;}
 });
