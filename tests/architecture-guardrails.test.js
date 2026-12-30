@@ -143,7 +143,7 @@ test("Finance Worker validates signed JWTs locally before Core rechecks the acti
   assert.match(source, /claims\.exp-claims\.iat>120/);
   assert.match(source, /tokenVerification=typeof env\.AUTH_TOKEN_SECRET/);
   assert.match(source, /tokenVerification!=="ready"/);
-  assert.match(source, /if\(token\.includes\("\."\)\)\{\s*const localIdentity=await verifySignedFinanceToken\(token,env\);\s*if\(!localIdentity\)return null;\s*\}/);
+  assert.match(source, /let localIdentity=null;\s*if\(token\.includes\("\."\)\)\{\s*localIdentity=await verifySignedFinanceToken\(token,env\);\s*if\(!localIdentity\|\|localIdentity\.accessKey!=="southstabr\.area\.finance\.access"\)return null;\s*\}/);
   assert.match(source, /await fetch\(HUB_VERIFY_URL/);
   assert.match(source, /typeof identity\.sessionId!==\"string\"/);
   assert.match(source, /identity\?\.error===\"account_restricted\"/);
