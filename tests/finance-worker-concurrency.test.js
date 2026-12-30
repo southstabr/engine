@@ -192,3 +192,31 @@ test("Finance readiness fails closed until the concurrency migration is installe
   assert.equal(body.ok,false);
   assert.equal(body.schema,"incomplete");
 });
+
+test("Finance readiness reports ready only when every concurrency table and migration is present",async()=>{
+  const {env}=mockConflictEnvironment();
+  const required=[
+    "finance_profiles","finance_records","finance_backups","finance_audit_log",
+    "finance_staging_uploads","finance_record_staging","finance_schema_migrations",
+    "finance_sync_operations","finance_write_leases","finance_write_conflicts"
+  ];
+  env.FINANCE_DB.prepare=sql=>{
+    const statement={
+      sql,
+      async first(){
+        if(sql==="SELECT 1")return {ok:1};
+        if(sql.includes("SELECT version FROM finance_schema_migrations"))return {version:"2026_12_30_001"};
+        return null;
+      },
+      async all(){return {results:required.map(name=>({name}))};},
+      async run(){return {meta:{changes:0}};},
+      bind(){return statement;}
+    };
+    return statement;
+  };
+  const response=await route(new Request("https://finance-api.southstabr-api.workers.dev/health"),env);
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.ok,true);
+  assert.equal(body.schema,"ready");
+});
