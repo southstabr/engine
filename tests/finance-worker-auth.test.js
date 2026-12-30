@@ -22,17 +22,25 @@ function request(token){
   });
 }
 
-test("valid HUB-signed Finance JWTs are accepted locally without calling Neon",async()=>{
+test("valid HUB-signed Finance JWTs are verified locally before Core rechecks current session and entitlement",async()=>{
   const originalFetch=globalThis.fetch;
   let networkCalls=0;
-  globalThis.fetch=async()=>{networkCalls+=1;throw new Error("unexpected HUB introspection");};
+  globalThis.fetch=async(url,options)=>{
+    networkCalls+=1;
+    assert.match(String(url),/\/finance\/token\/verify$/);
+    assert.equal(options.method,"POST");
+    return new Response(JSON.stringify({
+      authenticated:true,userId:USER_ID,sessionId:SESSION_ID,
+      scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()
+    }),{status:200,headers:{"Content-Type":"application/json"}});
+  };
   try{
     const token=sign(claims());
     const identity=await authenticate(request(token),{AUTH_TOKEN_SECRET:SECRET});
     assert.equal(identity.userId,USER_ID);
     assert.equal(identity.sessionId,SESSION_ID);
     assert.ok(Date.parse(identity.expiresAt)>Date.now());
-    assert.equal(networkCalls,0);
+    assert.equal(networkCalls,1);
   }finally{globalThis.fetch=originalFetch;}
 });
 
