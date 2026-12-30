@@ -133,7 +133,7 @@ test("local Finance development explicitly passes the HUB membership gate", asyn
   assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
 });
 
-test("Finance Worker validates short-lived HUB-signed JWTs locally without a Neon request", async () => {
+test("Finance Worker validates signed JWTs locally before Core rechecks the active session and account restriction", async () => {
   const source = await readFile(path.join(sourceRoot, "../cloudflare/finance-worker/index.js"), "utf8");
   assert.match(source, /async function verifySignedFinanceToken\(token,env\)/);
   assert.match(source, /crypto\.subtle\.verify\("HMAC"/);
@@ -143,6 +143,8 @@ test("Finance Worker validates short-lived HUB-signed JWTs locally without a Neo
   assert.match(source, /claims\.exp-claims\.iat>120/);
   assert.match(source, /tokenVerification=typeof env\.AUTH_TOKEN_SECRET/);
   assert.match(source, /tokenVerification!=="ready"/);
-  assert.match(source, /if\(token\.includes\("\."\)\)return verifySignedFinanceToken\(token,env\)/);
-  assert.match(source, /Temporary compatibility for already-issued opaque tokens/);
+  assert.match(source, /if\(token\.includes\("\."\)\)\{\s*const localIdentity=await verifySignedFinanceToken\(token,env\);\s*if\(!localIdentity\)return null;\s*\}/);
+  assert.match(source, /await fetch\(HUB_VERIFY_URL/);
+  assert.match(source, /typeof identity\.sessionId!==\"string\"/);
+  assert.match(source, /identity\?\.error===\"account_restricted\"/);
 });
