@@ -14,7 +14,7 @@ function sign(claims,secret=SECRET){
 }
 function claims(overrides={}){
   const now=Math.floor(Date.now()/1000);
-  return {iss:"southstabr-hub",aud:"southstabr-finance",sub:USER_ID,sid:SESSION_ID,scope:"finance:readwrite",iat:now,exp:now+120,jti:randomUUID(),...overrides};
+  return {iss:"southstabr-hub",aud:"southstabr-finance",sub:USER_ID,sid:SESSION_ID,scope:"finance:readwrite",area_access_key:"southstabr.area.finance.access",iat:now,exp:now+120,jti:randomUUID(),...overrides};
 }
 function request(token){
   return new Request("https://finance-api.southstabr-api.workers.dev/v1/finance/profile?currency=BRL",{
@@ -31,7 +31,7 @@ test("valid HUB-signed Finance JWTs are verified locally before Core rechecks cu
     assert.equal(options.method,"POST");
     return new Response(JSON.stringify({
       authenticated:true,userId:USER_ID,sessionId:SESSION_ID,
-      scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()
+      scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()
     }),{status:200,headers:{"Content-Type":"application/json"}});
   };
   try{
@@ -49,6 +49,7 @@ test("tampered, expired, wrong-audience, wrong-scope and overlong tokens are rej
   const invalid=[
     sign(claims({exp:now-1})),
     sign(claims({aud:"other-service"})),
+    sign(claims({area_access_key:"southstabr.area.personal_dictionary.access"})),
     sign(claims({scope:"finance:read"})),
     sign(claims({exp:now+121})),
     sign(claims({sub:"not-a-user-id"}))
@@ -73,7 +74,7 @@ test("opaque legacy tokens alone use the temporary HUB verification route",async
   globalThis.fetch=async(_url,options)=>{
     calls+=1;
     assert.equal(options.method,"POST");
-    return new Response(JSON.stringify({authenticated:true,userId:USER_ID,sessionId:SESSION_ID,scope:"finance:readwrite",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
+    return new Response(JSON.stringify({authenticated:true,userId:USER_ID,sessionId:SESSION_ID,scope:"finance:readwrite",accessKey:"southstabr.area.finance.access",expiresAt:new Date(Date.now()+60000).toISOString()}),{status:200});
   };
   try{
     const identity=await authenticate(request("A".repeat(64)),{AUTH_TOKEN_SECRET:SECRET});
