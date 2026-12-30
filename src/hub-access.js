@@ -74,7 +74,7 @@ async function requestFinanceAccessToken(){
   data=await request("/finance/token",{
    method:"POST",
    headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
-   body:"{}"
+   body:JSON.stringify({accessKey:FINANCE_ACCESS_KEY})
   });
  }catch(error){
   const reason=error.data?.reason;
