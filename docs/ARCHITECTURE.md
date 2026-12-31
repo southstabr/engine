@@ -7,18 +7,18 @@ O único ponto de entrada publicado é `Finance/index.html`. A sequência execut
 1. carregar o runtime compartilhado de idioma e compatibilidade do SOUTHSTAR HUB;
 2. aguardar a inicialização do idioma;
 3. validar a pertença ao HUB por `Finance/src/hub-access.js`;
-4. importar `Finance/src/moneta/app.js`.
+4. importar `Finance/src/finance/app.js`.
 
-A aplicação em execução utiliza os módulos de `Finance/src/moneta/`: catálogo, estado e cálculos, perfis, câmbio, compras, visualizações e renderização. O shell é carregado por `Finance/src/bank-shell.css`.
+A aplicação em execução utiliza os módulos de `Finance/src/finance/`: catálogo, estado e cálculos, perfis, câmbio, compras, visualizações e renderização. O shell é carregado por `Finance/src/bank-shell.css`.
 
 ## Persistência da aplicação publicada
 
 O armazenamento ativo mantém os perfis separados por moeda e utiliza:
 
-- `moneta.profile-index.v2`: índice dos perfis;
-- `moneta.profile-data.v2.<profileId>`: dados de cada perfil;
-- `moneta.manual-finance.v1`: formato anterior que o carregador ainda consegue importar para o perfil BRL;
-- `moneta.exchange-cache.v1`: observações de câmbio em cache.
+- `finance.profile-index.v2`: índice dos perfis;
+- `finance.profile-data.v2.<profileId>`: dados de cada perfil;
+- `finance.manual-finance.v1`: formato anterior que o carregador ainda consegue importar para o perfil BRL;
+- `finance.exchange-cache.v1`: observações de câmbio em cache.
 
 Os sufixos e campos de versão acima identificam formatos persistidos e limites de migração. Não identificam implementações concorrentes do produto e não devem ser renomeados ou apagados sem importação, backup e testes de recuperação.
 
@@ -26,9 +26,9 @@ Os sufixos e campos de versão acima identificam formatos persistidos e limites 
 
 Existe um segundo conjunto de módulos em `Finance/src/app.js`, `Finance/src/app/`, `Finance/src/application/`, `Finance/src/domain/` e `Finance/src/infrastructure/`. O ponto de entrada publicado não importa `Finance/src/bootstrap.js`; por isso, esse conjunto não compõe a interface atualmente servida pelo GitHub Pages. Ele, porém, continua sendo exercitado por testes Node e contém regras financeiras e fluxos que não podem ser descartados sem avaliação funcional.
 
-Esse conjunto também utiliza outro contrato de persistência, baseado em `financial-power.v1`, perfis financeiros separados e `schemaVersion` 4. O importador em `Finance/src/domain/migration/legacy-import.js` trata formatos antigos de Porquinho, mas não é, por si só, uma conversão comprovada do índice e dos perfis ativos `moneta.profile-index.v2` e `moneta.profile-data.v2.*`.
+Esse conjunto também utiliza outro contrato de persistência, baseado em `financial-power.v1`, perfis financeiros separados e `schemaVersion` 4. O importador em `Finance/src/domain/migration/legacy-import.js` trata formatos antigos de Porquinho, mas não é, por si só, uma conversão comprovada do índice e dos perfis ativos `finance.profile-index.v2` e `finance.profile-data.v2.*`.
 
-A aplicação publicada em `Finance/index.html` usa `Finance/src/cloud/finance-d1-sync.js` antes de carregar `Finance/src/moneta/app.js`. O runtime activo utiliza armazenamento em memória durante a sessão e sincronização autenticada com Cloudflare D1; o Neon permanece responsável por identidade, sessão e autorização. O antigo sincronizador baseado em documentos Neon não faz parte do fluxo publicado e foi removido.
+A aplicação publicada em `Finance/index.html` usa `Finance/src/cloud/finance-d1-sync.js` antes de carregar `Finance/src/finance/app.js`. O runtime activo utiliza armazenamento em memória durante a sessão e sincronização autenticada com Cloudflare D1; o Neon permanece responsável por identidade, sessão e autorização. O antigo sincronizador baseado em documentos Neon não faz parte do fluxo publicado e foi removido.
 
 **Estado arquitectural:** o Finance publicado usa o caminho D1. Dados financeiros legados encontrados apenas no navegador são detectados e preservados para importação explícita; não são apagados nem tratados como sincronizados até a gravação remota ser confirmada.
 
