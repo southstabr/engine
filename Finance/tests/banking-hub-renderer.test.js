@@ -42,8 +42,8 @@ test("the major destinations render their own cohesive banking hubs", () => {
   ];
   for (const [moduleId, className] of cases) {
     const html = renderBankingHub(moduleId, undefined, context);
-    assert.ok(html.includes('class="moneta-financial-hub ' + className + '"'), moduleId);
-    assert.ok(html.includes('class="moneta-hub-tabs"'), moduleId);
+    assert.ok(html.includes('class="finance-financial-hub ' + className + '"'), moduleId);
+    assert.ok(html.includes('class="finance-hub-tabs"'), moduleId);
   }
 });
 
@@ -107,7 +107,7 @@ test("Accounts All records is a real financial register, never the legacy tool c
   context.profileLedger.accounts = context.state.accounts;
   context.balances["bank-1"] = 125000;
   context.state.assets = [{ id: "asset-1", name: "Laptop", kind: "Equipment", acquiredAt: "2026-10-10", currentValueCents: 250000 }];
-  context.state.creditCards = [{ id: "card-1", name: "Everyday card", issuer: "MONETA", active: true, limitCents: 500000 }];
+  context.state.creditCards = [{ id: "card-1", name: "Everyday card", issuer: "FINANCE", active: true, limitCents: 500000 }];
   context.state.transactions = [{ id: "tx-1", type: "expense", status: "confirmed", amountCents: 2500, date: "2026-12-12", description: "Groceries" }];
   context.profileLedger.transactions = context.state.transactions;
 
