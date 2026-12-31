@@ -133,18 +133,9 @@ test("local Finance development explicitly passes the HUB membership gate", asyn
   assert.match(source, /if\(location\.hostname==="localhost"\|\|location\.hostname==="127\.0\.0\.1"\)return true/);
 });
 
-test("Finance Worker validates signed JWTs locally before Core rechecks the active session and account restriction", async () => {
-  const source = await readFile(path.join(sourceRoot, "../cloudflare/finance-worker/index.js"), "utf8");
-  assert.match(source, /async function verifySignedFinanceToken\(token,env\)/);
-  assert.match(source, /crypto\.subtle\.verify\("HMAC"/);
-  assert.match(source, /claims\.iss!=="southstabr-hub"/);
-  assert.match(source, /claims\.aud!=="southstabr-finance"/);
-  assert.match(source, /claims\.scope!=="finance:readwrite"/);
-  assert.match(source, /claims\.exp-claims\.iat>120/);
-  assert.match(source, /tokenVerification=typeof env\.AUTH_TOKEN_SECRET/);
-  assert.match(source, /tokenVerification!=="ready"/);
-  assert.match(source, /let localIdentity=null;\s*if\(token\.includes\("\."\)\)\{\s*localIdentity=await verifySignedFinanceToken\(token,env\);\s*if\(!localIdentity\|\|localIdentity\.accessKey!=="southstabr\.area\.finance\.access"\)return null;\s*\}/);
-  assert.match(source, /await fetch\(HUB_VERIFY_URL/);
-  assert.match(source, /typeof identity\.sessionId!==\"string\"/);
-  assert.match(source, /identity\?\.error===\"account_restricted\"/);
+test("Finance client uses only the Obsidian ingress for remote data and holds no database credentials", async () => {
+  const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
+  assert.match(source, /const FINANCE_API_URL = "https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev"/);
+  assert.doesNotMatch(source, /finance-api\.southstabr-api\.workers\.dev/);
+  assert.doesNotMatch(source, /FINANCE_DB|AUTH_TOKEN_SECRET|FINANCE_DATA_ENCRYPTION_KEY/);
 });
