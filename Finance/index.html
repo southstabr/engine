@@ -51,7 +51,7 @@
   <meta name="description" content="Finance, a personal financial workspace for organisation, planning and forecasts.">
   <meta name="application-name" content="Finance">
   <title>Finance · Personal finance</title>
-  <link rel="stylesheet" href="./src/bank-shell.css?v=moneta-banking-shell-20261226">
+  <link rel="stylesheet" href="./src/bank-shell.css?v=finance-banking-shell-20261226">
   <link rel="stylesheet" href="https://southstabr.github.io/assets/css/global-compatibility.css?v=southstar-orientation-gate-v17">
   <script type="module" src="https://southstabr.github.io/assets/js/global-compatibility.js?v=southstabr-core-client-v30"></script>
 </head>
@@ -65,7 +65,7 @@
       const membership=await requireHubMembership();
       if(membership===true||membership?.authorized===true){
         await initializeFinanceD1Sync(membership===true?null:membership);
-        await import("./src/moneta/app.js");
+        await import("./src/finance/app.js");
       }
     } catch (error) {
       document.getElementById("app").innerHTML =
