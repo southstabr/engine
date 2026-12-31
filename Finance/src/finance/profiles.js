@@ -157,7 +157,7 @@ export function loadProfileIndex(storage){
   }
   const profile=defaultProfile();
   const index={version:2,activeProfileId:profile.id,profiles:[profile],createdAt:new Date().toISOString()};
-  const legacy=target.getItem(STORAGE_KEY);
+  const legacy=target.getItem(LEGACY_MANUAL_KEY) ?? target.getItem(STORAGE_KEY);
   if(legacy!==null){
     let old;
     try{old=JSON.parse(legacy);}catch{throw new Error("Existing FINANCE data could not be read. The original data was preserved.");}
