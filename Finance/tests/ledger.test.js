@@ -49,7 +49,7 @@ test("rounds numeric decimal input without binary floating-point loss",()=>{
   assert.equal(toCents(1.005),101);
   assert.equal(toCents(2.675),268);
 });
-test("rejects ambiguous or malformed monetary strings instead of silently changing their meaning",()=>{
+test("rejects ambiguous or malformed financery strings instead of silently changing their meaning",()=>{
   assert.throws(()=>toCents("12,34,56"),/valor válido/i);
   assert.throws(()=>toCents("12.3456"),/duas casas/i);
   assert.throws(()=>toCents("R$"),/inválido/i);
