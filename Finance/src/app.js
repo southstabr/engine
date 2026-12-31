@@ -167,7 +167,7 @@ if(!recoveryBlocked){
   if(rollover.auditLog.length>state.auditLog.length){state=rollover;delete state.result;saveState(state);lastPersistedSnapshot=JSON.stringify(state);}
  }catch(error){console.warn("Não foi possível transportar automaticamente as contas vencidas:",error);}
 }
-function panel(title,body,action=""){return '<section class="panel moneta-panel"><div class="panel-head"><h2>'+title+'</h2>'+action+'</div>'+body+'</section>';}
+function panel(title,body,action=""){return '<section class="panel finance-panel"><div class="panel-head"><h2>'+title+'</h2>'+action+'</div>'+body+'</section>';}
 function rows(items,kind){if(!items?.length)return '<p class="empty-state">Ainda não há registos nesta área.</p>';return items.map(x=>'<div class="data-row"><div><b>'+esc(x.name??x.description??x.id)+'</b><small>'+esc([x.date??x.dueDate??x.expectedDate??x.frequency??x.kind??x.status??null,x.categoryId?TRANSACTION_CATEGORIES.find(([id])=>id===x.categoryId)?.[1]:null,x.paymentMethod?PAYMENT_METHODS.find(([id])=>id===x.paymentMethod)?.[1]:null].filter(Boolean).join(" · ")||"Registo")+'</small></div><strong>'+((x.amountCents??x.targetCents??x.limitCents??x.currentValueCents)!=null?money(x.amountCents??x.targetCents??x.limitCents??x.currentValueCents):"")+'</strong></div>').join("");}
 function fieldHtml([key,label,originalType,originalOptions]){
  const field=resolveFieldControl({key,label,type:originalType,options:originalOptions});
@@ -268,11 +268,11 @@ function openForm(kind,preset={}){
    ["administration","Administração","Integridade dos dados, diagnósticos e registros do sistema.","⚙"]
   ]}
  ];
- const groupMarkup=groups.map(group=>'<section class="moneta-more-group"><header><h2>'+esc(group.title)+'</h2><p>'+esc(group.description)+'</p></header><div class="moneta-more-links">'+group.items.map(item=>'<button type="button" class="moneta-more-link" data-more-module="'+esc(item[0])+'"><span class="moneta-more-icon" aria-hidden="true">'+item[3]+'</span><span><strong>'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></span><b aria-hidden="true">↗</b></button>').join("")+'</div></section>').join("");
- return '<section class="moneta-more-page"><div class="moneta-more-intro"><p class="bank-eyebrow">YOUR FINANCE</p><h2>More tools, settings and support.</h2><p>Your banking destinations stay focused. Preferences, security, learning and supporting tools live here.</p><button type="button" class="moneta-more-intro-action" data-open-settings>⚙ Settings and preferences <span aria-hidden="true">↗</span></button></div>'+groupMarkup+
-  '<section class="moneta-more-group"><header><h2>Preferências e suporte</h2><p>Configure o Moneta como preferir.</p></header><div class="moneta-more-links">'+
-  '<button type="button" class="moneta-more-link" data-open-settings><span class="moneta-more-icon" aria-hidden="true">⚙</span><span><strong>Configurações e preferências</strong><small>Idioma, moeda, aparência, privacidade e cópias de segurança.</small></span><b aria-hidden="true">↗</b></button>'+
-  '<button type="button" class="moneta-more-link" data-open-learning><span class="moneta-more-icon" aria-hidden="true">◇</span><span><strong>Ajuda e aprendizagem</strong><small>Guias e explicações práticas sobre o Moneta.</small></span><b aria-hidden="true">↗</b></button>'+
+ const groupMarkup=groups.map(group=>'<section class="finance-more-group"><header><h2>'+esc(group.title)+'</h2><p>'+esc(group.description)+'</p></header><div class="finance-more-links">'+group.items.map(item=>'<button type="button" class="finance-more-link" data-more-module="'+esc(item[0])+'"><span class="finance-more-icon" aria-hidden="true">'+item[3]+'</span><span><strong>'+esc(item[1])+'</strong><small>'+esc(item[2])+'</small></span><b aria-hidden="true">↗</b></button>').join("")+'</div></section>').join("");
+ return '<section class="finance-more-page"><div class="finance-more-intro"><p class="bank-eyebrow">YOUR FINANCE</p><h2>More tools, settings and support.</h2><p>Your banking destinations stay focused. Preferences, security, learning and supporting tools live here.</p><button type="button" class="finance-more-intro-action" data-open-settings>⚙ Settings and preferences <span aria-hidden="true">↗</span></button></div>'+groupMarkup+
+  '<section class="finance-more-group"><header><h2>Preferências e suporte</h2><p>Configure o Finance como preferir.</p></header><div class="finance-more-links">'+
+  '<button type="button" class="finance-more-link" data-open-settings><span class="finance-more-icon" aria-hidden="true">⚙</span><span><strong>Configurações e preferências</strong><small>Idioma, moeda, aparência, privacidade e cópias de segurança.</small></span><b aria-hidden="true">↗</b></button>'+
+  '<button type="button" class="finance-more-link" data-open-learning><span class="finance-more-icon" aria-hidden="true">◇</span><span><strong>Ajuda e aprendizagem</strong><small>Guias e explicações práticas sobre o Finance.</small></span><b aria-hidden="true">↗</b></button>'+
   '</div></section></section>';
 }
 function moduleContent(id){
@@ -396,7 +396,7 @@ function moduleContent(id){
   const recommendationMarkup=recommendation
    ? '<section class="bank-recommendation" aria-labelledby="bank-recommendation-title" data-recommendation-id="'+esc(recommendation.id)+'">'+
       '<div class="bank-recommendation-art" aria-hidden="true"><span>✳</span><i></i><b></b></div>'+
-      '<div class="bank-recommendation-copy"><p class="bank-eyebrow">A SUGESTÃO DO MONETA</p><h2 id="bank-recommendation-title">'+esc(recommendation.title)+'</h2><p>'+esc(recommendation.body)+'</p>'+
+      '<div class="bank-recommendation-copy"><p class="bank-eyebrow">A SUGESTÃO DO FINANCE</p><h2 id="bank-recommendation-title">'+esc(recommendation.title)+'</h2><p>'+esc(recommendation.body)+'</p>'+
       '<button type="button" class="bank-recommendation-action" '+(recommendation.actionType==="add"?'data-recommendation-add="'+esc(recommendation.action)+'"':'data-recommendation-module="'+esc(recommendation.action)+'"')+'>'+esc(recommendation.label)+' <span aria-hidden="true">↗</span></button></div>'+
       '<button type="button" class="bank-recommendation-dismiss" data-recommendation-dismiss="'+esc(recommendation.id)+'" aria-label="Dispensar recomendação">×</button></section>'
    : "";
@@ -415,9 +415,9 @@ function moduleContent(id){
     '<strong class="bank-total-balance">'+displayHomeMoney(total)+'</strong>'+
     '<div class="bank-balance-bottom"><span><i aria-hidden="true"></i> Saldos confirmados das suas contas activas</span><button type="button" data-module="credit-assets">Ver contas <span aria-hidden="true">↗</span></button></div></section>'+
    '<section class="bank-quick-access" aria-labelledby="bank-quick-access-title"><header class="bank-section-heading"><div><p class="bank-eyebrow">EVERYDAY BANKING</p><h2 id="bank-quick-access-title">Your shortcuts</h2></div></header><div class="bank-primary-actions">'+actions+'</div></section>'+
-   '<section class="moneta-promo-strip" aria-label="Featured tools">'+
-    '<button type="button" class="moneta-promo-card moneta-promo-transfer" data-overview-module="cashflow"><span class="moneta-promo-art">↗</span><span><small>MOVE MONEY</small><strong>Send money with a clearer view.</strong><em>Make a transfer →</em></span></button>'+
-    '<button type="button" class="moneta-promo-card moneta-promo-savings" data-overview-module="goals-projects"><span class="moneta-promo-art">✳</span><span><small>BUILD YOUR RESERVE</small><strong>Give your next goal a place to grow.</strong><em>Explore savings →</em></span></button>'+
+   '<section class="finance-promo-strip" aria-label="Featured tools">'+
+    '<button type="button" class="finance-promo-card finance-promo-transfer" data-overview-module="cashflow"><span class="finance-promo-art">↗</span><span><small>MOVE MONEY</small><strong>Send money with a clearer view.</strong><em>Make a transfer →</em></span></button>'+
+    '<button type="button" class="finance-promo-card finance-promo-savings" data-overview-module="goals-projects"><span class="finance-promo-art">✳</span><span><small>BUILD YOUR RESERVE</small><strong>Give your next goal a place to grow.</strong><em>Explore savings →</em></span></button>'+
    '</section>'+
    '<section class="bank-overview-columns">'+
     '<div class="bank-overview-column"><section class="bank-overview-group"><header class="bank-section-heading"><div><p class="bank-eyebrow">YOUR MONEY</p><h2>Accounts</h2></div><button type="button" data-overview-module="vault">View all <span aria-hidden="true">↗</span></button></header>'+
@@ -458,9 +458,9 @@ function moduleContent(id){
   const dueLabel=commitments.length?money(dueTotal):"—";
   const nextPayment=commitments[0];
   const nextDate=nextPayment&&isISODate(nextPayment.dueDate)?new Date(nextPayment.dueDate+"T12:00:00").toLocaleDateString(getInterfaceLanguage(),{day:"numeric",month:"short"}):"No date set";
-  return '<section class="moneta-planning-hub">'+
-   '<header class="moneta-planning-cover"><div class="moneta-cover-copy"><p class="bank-eyebrow">PLANNING / FINANCIAL CONTROL</p><h2>Make a plan. Stay in control.</h2><p>Budgets, upcoming payments, recurring expenses and savings goals, without the clutter.</p><div class="moneta-cover-actions"><button type="button" data-add="budget">＋ Create budget</button><button type="button" data-module="calendar">Open calendar ↗</button></div></div></header>'+
-   '<nav class="moneta-hub-tabs" aria-label="Planning views"><button type="button" data-hub-tab="overview" class="'+(hubTab==="overview"?"is-active":"")+'">Overview</button><button type="button" data-hub-tab="records" class="'+(hubTab==="records"?"is-active":"")+'">All records</button></nav>'+
+  return '<section class="finance-planning-hub">'+
+   '<header class="finance-planning-cover"><div class="finance-cover-copy"><p class="bank-eyebrow">PLANNING / FINANCIAL CONTROL</p><h2>Make a plan. Stay in control.</h2><p>Budgets, upcoming payments, recurring expenses and savings goals, without the clutter.</p><div class="finance-cover-actions"><button type="button" data-add="budget">＋ Create budget</button><button type="button" data-module="calendar">Open calendar ↗</button></div></div></header>'+
+   '<nav class="finance-hub-tabs" aria-label="Planning views"><button type="button" data-hub-tab="overview" class="'+(hubTab==="overview"?"is-active":"")+'">Overview</button><button type="button" data-hub-tab="records" class="'+(hubTab==="records"?"is-active":"")+'">All records</button></nav>'+
    '<div class="planning-kpi-row"><article><span>ACTIVE BUDGETS</span><strong>'+budgets.length+'</strong><small>Spending limits</small></article><article><span>UPCOMING PAYMENTS</span><strong>'+dueLabel+'</strong><small>'+commitments.length+' open commitments</small></article><article><span>SAVINGS GOALS</span><strong>'+goals.length+'</strong><small>Active targets</small></article><article><span>EXPECTED INCOME</span><strong>'+money(forecastTotal)+'</strong><small>Forecast only, not balance</small></article></div>'+
    '<div class="planning-dashboard-grid"><section class="planning-dashboard-panel planning-budget-panel"><header><div><p class="bank-eyebrow">SPENDING PLAN</p><h3>Budget progress</h3><p>Keep monthly spending within clear limits.</p></div><button type="button" data-add="budget">＋ Add</button></header>'+
     (budgetRows||'<div class="planning-empty"><strong>No budgets yet</strong><span>Create a limit for any spending category.</span><button type="button" data-add="budget">Create a budget ↗</button></div>')+
@@ -481,7 +481,7 @@ function moduleContent(id){
 return "";
 }
 
-function metric(label,value,note){return '<article class="metric-card moneta-metric"><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></article>';}
+function metric(label,value,note){return '<article class="metric-card finance-metric"><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></article>';}
 
 function openQuickAction(kind,id){
  const accounts=state.accounts.filter(account=>account.type!=="credit");
@@ -882,7 +882,7 @@ function rememberTutorial(tutorial){
 }
 function moduleById(id){return MODULES.find(module=>module.id===id);}
 function moduleGroupName(id){
- return getModuleGroup(id)?.label||"MONETA";
+ return getModuleGroup(id)?.label||"FINANCE";
 }
 function renderCompactModuleCard(module){
  const index=MODULES.findIndex(item=>item.id===module.id);
@@ -1693,7 +1693,7 @@ function renderStatementPage(){
  const filters=[["all","Todas"],["income","Receitas"],["expense","Despesas"],["transfer","Transferências"],["pending","Pendentes"]];
  return '<section class="bank-statement-page" data-statement-page>'+
   '<header class="bank-statement-heading"><div><p class="bank-eyebrow">LIVRO FINANCEIRO</p><h2>Extrato</h2><p>Movimentações do período selecionado, separadas por estado e natureza.</p></div><button type="button" class="bank-statement-add" data-add="cashflow"><span aria-hidden="true">＋</span> Nova transação</button></header>'+
-  '<nav class="moneta-context-links" aria-label="Activity tools"><button type="button" data-module="occasional-income">Income forecasts</button><button type="button" data-module="income-work">Income sources</button></nav>'+
+  '<nav class="finance-context-links" aria-label="Activity tools"><button type="button" data-module="occasional-income">Income forecasts</button><button type="button" data-module="income-work">Income sources</button></nav>'+
   '<div class="bank-statement-summary"><div><span>Receitas confirmadas</span><strong class="is-income">'+money(income)+'</strong></div><div><span>Despesas confirmadas</span><strong class="is-expense">'+money(expense)+'</strong></div><div><span>Registos no período</span><strong>'+periodRows.length+'</strong></div></div>'+
   '<div class="bank-statement-toolbar"><span class="bank-eyebrow">MOVIMENTAÇÕES</span><nav aria-label="Filtrar extrato">'+filters.map(([key,label])=>'<button type="button" data-statement-filter="'+key+'" class="'+(statementFilter===key?"is-active":"")+'" aria-pressed="'+(statementFilter===key?"true":"false")+'">'+label+'</button>').join("")+'</nav></div>'+
   '<div class="bank-statement-list">'+(rows||'<div class="bank-statement-empty"><strong>Nenhuma movimentação neste filtro.</strong><span>Registos e previsões do período aparecerão aqui, sem alterar os saldos até serem confirmados.</span></div>')+'</div>'+
@@ -1735,14 +1735,14 @@ function wireStatementActions(){
 function render(){
  const displayName=state.profile?.displayName||state.profile?.name||state.settings?.profileName||"Your personal account";
  const headerGreeting=(()=>{const hour=new Date().getHours();return hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";})();
- const headerName=$("#moneta-user-name");if(headerName)headerName.textContent=displayName;
- const headerGreetingNode=$("#moneta-user-greeting");if(headerGreetingNode)headerGreetingNode.textContent=headerGreeting+",";
+ const headerName=$("#finance-user-name");if(headerName)headerName.textContent=displayName;
+ const headerGreetingNode=$("#finance-user-greeting");if(headerGreetingNode)headerGreetingNode.textContent=headerGreeting+",";
  const notificationCount=(state.commitments??[]).filter(item=>!["paid","cancelled"].includes(item.status)&&isISODate(item.dueDate)&&item.dueDate>=currentLocalISODate()).length;
- const notificationDot=$("#moneta-notification-dot");if(notificationDot)notificationDot.hidden=notificationCount===0;
+ const notificationDot=$("#finance-notification-dot");if(notificationDot)notificationDot.hidden=notificationCount===0;
  document.body.classList.toggle("learning-mode",learningOpen);
  document.body.classList.toggle("settings-mode",settingsOpen);
  const showBankNavigation=bottomView==="start"&&!learningOpen&&!settingsOpen&&!statementOpen;
- const financeTabs=$("#moneta-finance-tabs");
+ const financeTabs=$("#finance-finance-tabs");
  const activeBankingSection=getBankingSection(active);
  const activeFinanceSection=moreOpen?"more":(activeBankingSection?.id??"home");
  if(financeTabs)financeTabs.hidden=!showBankNavigation;
@@ -1758,7 +1758,7 @@ function render(){
   button.classList.toggle("is-active",selected);
   if(selected)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
  });
- const pageHeading=$(".moneta-page-heading");
+ const pageHeading=$(".finance-page-heading");
  const pageKicker=$("#page-kicker");
  const pageTitle=$("#page-title");
  const pageSubtitle=$("#page-subtitle");
@@ -1768,7 +1768,7 @@ function render(){
  if(learningOpen){
   pageKicker.textContent="CENTRO DE APRENDIZAGEM";
   pageTitle.textContent=commandTutorial?"Tutorial guiado":"Aprender";
-  pageSubtitle.textContent=commandTutorial?"Siga um percurso prático, uma etapa de cada vez.":"Guias, tutoriais e explicações para as áreas operacionais do MONETA.";
+  pageSubtitle.textContent=commandTutorial?"Siga um percurso prático, uma etapa de cada vez.":"Guias, tutoriais e explicações para as áreas operacionais do FINANCE.";
   view.innerHTML=renderTutorialModulePage();
   return;
  }
@@ -1785,7 +1785,7 @@ function render(){
   return;
  }
  if(moreOpen){
-  pageKicker.textContent="YOUR MONETA";
+  pageKicker.textContent="YOUR FINANCE";
   pageTitle.textContent="Mais";
   pageSubtitle.textContent="Ferramentas complementares, proteção e preferências do seu espaço financeiro.";
   view.innerHTML=renderMorePage();
@@ -1860,7 +1860,7 @@ function handleGlobalProfileSubmit(event){
 function exportFinancialBackup(){
  const url=URL.createObjectURL(exportBackup(state));
  const anchor=document.createElement("a");
- anchor.href=url;anchor.download="moneta-financial-backup.json";anchor.click();
+ anchor.href=url;anchor.download="finance-financial-backup.json";anchor.click();
  URL.revokeObjectURL(url);
 }
 function wireSettingsForms(){
@@ -1887,7 +1887,7 @@ observeModalPageLock();
 displayPreferences=readDisplayPreferences();
 applyDisplayPreferences(document,displayPreferences);
 $("[data-bottom-home]")?.addEventListener("click",event=>{event.preventDefault();active="overview";bottomView="start";statementOpen=false;learningOpen=false;settingsOpen=false;moreOpen=false;render();});
-$("#moneta-finance-tabs").addEventListener("click",handlePrimaryNavigationClick);
+$("#finance-finance-tabs").addEventListener("click",handlePrimaryNavigationClick);
 $("[data-open-more]")?.addEventListener("click",openMorePage);
 $("[data-open-notifications]")?.addEventListener("click",()=>navigateToHubTab("commitments","upcoming"));
 
