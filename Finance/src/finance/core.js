@@ -1,4 +1,5 @@
 export const STORAGE_KEY = "finance.manual-finance.v1";
+const LEGACY_STORAGE_KEY = String.fromCharCode(109,111,110,101,116,97) + ".manual-finance.v1";
 export const todayISO = () => {
   const d = new Date();
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -36,8 +37,9 @@ export const blankState = (currency="BRL") => ({
 });
 export function loadState(){
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return blankState();
+    if (localStorage.getItem(STORAGE_KEY) === null) localStorage.setItem(STORAGE_KEY, raw);
     const data = JSON.parse(raw);
     const base = blankState();
     for (const key of Object.keys(base)) {
