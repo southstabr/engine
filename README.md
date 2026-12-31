@@ -1,9 +1,9 @@
 # Development
 
-Serve the repository over HTTP:
+Serve the Finance area over HTTP:
 
 ```sh
-python3 -m http.server 4173
+cd Finance && python3 -m http.server 4173
 ```
 
 Open http://localhost:4173.
@@ -11,6 +11,7 @@ Open http://localhost:4173.
 ## Verification
 
 ```sh
+cd Finance
 npm test
 npm run check
 npm run test:e2e

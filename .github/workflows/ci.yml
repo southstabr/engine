@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
 concurrency:
-  group: moneta-ci-${{ github.ref }}
+  group: engine-finance-ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -16,14 +16,19 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+        working-directory: Finance
       - run: npx playwright install --with-deps chromium
+        working-directory: Finance
       - run: npm test
+        working-directory: Finance
       - run: npm run check
+        working-directory: Finance
       - run: npm run test:e2e
+        working-directory: Finance
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: moneta-visual-test-evidence
+          name: engine-finance-test-evidence
           path: |
-            test-results/
+            Finance/test-results/
           if-no-files-found: ignore
