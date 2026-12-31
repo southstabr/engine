@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 
 const client=await readFile(new URL("../src/cloud/finance-d1-sync.js",import.meta.url),"utf8");
 const migration=await readFile(new URL("../cloudflare/migrations/0001_initial_finance.sql",import.meta.url),"utf8");
+const concurrencyMigration=await readFile(new URL("../cloudflare/migrations/0004_write_concurrency.sql",import.meta.url),"utf8");
 
 test("Finance profile writes carry a deterministic idempotency key and expected revision through Obsidian",()=>{
   assert.match(client,/const FINANCE_API_URL = "https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev"/);
@@ -18,7 +19,7 @@ test("Finance schema contracts stay in migration source while browser code holds
   assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_profiles/);
   assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_records/);
   assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_backups/);
-  assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_write_leases/);
+  assert.match(concurrencyMigration,/CREATE TABLE IF NOT EXISTS finance_write_leases/);
   assert.doesNotMatch(client,/FINANCE_DB|D1_DATABASE_ID|FINANCE_DATA_ENCRYPTION_KEY|AUTH_TOKEN_SECRET/);
   assert.doesNotMatch(client,/finance-api\.southstabr-api\.workers\.dev/);
 });
