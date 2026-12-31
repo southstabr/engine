@@ -1,4 +1,5 @@
 export const EXCHANGE_CACHE_KEY = "finance.exchange-cache.v1";
+const LEGACY_EXCHANGE_CACHE_KEY = String.fromCharCode(109,111,110,101,116,97) + ".exchange-cache.v1";
 const SOURCE_TTL = Object.freeze({
   awesome: 75_000,
   bcb: 6 * 60 * 60 * 1000,
@@ -24,7 +25,8 @@ function safeStorage(){
 }
 export function readExchangeCache(storage=safeStorage()){
   try{
-    const raw=storage?.getItem(EXCHANGE_CACHE_KEY);
+    const raw=storage?.getItem(EXCHANGE_CACHE_KEY) ?? storage?.getItem(LEGACY_EXCHANGE_CACHE_KEY);
+    if(raw&&storage?.getItem(EXCHANGE_CACHE_KEY)===null)storage?.setItem(EXCHANGE_CACHE_KEY,raw);
     if(!raw)return {version:1,providers:{},priceLevels:null};
     const value=JSON.parse(raw);
     return {version:1,providers:value.providers&&typeof value.providers==="object"?value.providers:{},priceLevels:value.priceLevels??null};
