@@ -156,11 +156,11 @@ Cada domínio deve ter testes unitários de invariantes e testes de cenário que
 
 Arquivo original: `docs/ARCHITECTURE_V2.md`.
 
-# MONETA · Banking interface architecture
+# FINANCE · Banking interface architecture
 
 ## Product structure
 
-MONETA has three primary destinations:
+FINANCE has three primary destinations:
 
 - **Home** — confirmed balance, account summary, recent activity, contextual shortcuts and useful recommendations.
 - **Accounts** — accounts, cards and credit, cash flow, assets, statements and account records.
