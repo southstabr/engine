@@ -114,7 +114,7 @@ test("Finance obtains one bounded HUB token for the initial access and D1 sessio
   const gate = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
   const page = await readFile(path.join(sourceRoot, "../index.html"), "utf8");
   const sync = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
-  assert.match(gate, /window\.SouthstarHubAPI\?\.request/);
+  assert.match(gate, /window\.SouthstabrCoreAPI\?\.request/);
   assert.match(gate, /request\("\/finance\/token"/);
   assert.doesNotMatch(gate, /fetch\(/);
   assert.doesNotMatch(sync, /HUB_API_URL/);
