@@ -10,7 +10,7 @@ test("Finance profile writes carry a deterministic idempotency key and expected 
   assert.match(client,/async function checksum\(value\)/);
   assert.match(client,/const operationId=await checksum\(\{userId:signedInUserId,currency,revision,snapshot\}\)/);
   assert.match(client,/expectedRevision:revision,operationId/);
-  assert.match(client,/await saveRemoteProfile\(/);
+  assert.match(client,/const written=await financeRequest\("\/v1\/finance\/profile\?currency="/);
   assert.match(migration,/CREATE TABLE IF NOT EXISTS finance_sync_operations/);
 });
 
