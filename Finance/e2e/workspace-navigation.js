@@ -7,7 +7,7 @@ const MORE_MODULES = new Set(["intelligence","financial-protection","shopping","
 
 export async function returnToStart(page) {
   await page.locator("[data-bottom-home]").click();
-  await expect(page.locator("#moneta-finance-tabs")).toBeVisible();
+  await expect(page.locator("#finance-finance-tabs")).toBeVisible();
 }
 
 export async function openGlobalView(page, destination) {
@@ -38,7 +38,7 @@ export async function navigateToModule(page, moduleId) {
     await page.locator("[data-open-more]").click();
     await page.locator('#view [data-more-module="' + moduleId + '"]').click();
   } else {
-    const topTab = page.locator('#moneta-finance-tabs [data-finance-section="' + section.id + '"]');
+    const topTab = page.locator('#finance-finance-tabs [data-finance-section="' + section.id + '"]');
     await expect(topTab).toBeVisible();
     await topTab.click();
     if (section.id === "accounts" && moduleId !== "vault") {
@@ -50,9 +50,9 @@ export async function navigateToModule(page, moduleId) {
     }
   }
   if (moduleId === "budget") {
-    await expect(page.locator("#view .moneta-planning-hub")).toBeVisible();
+    await expect(page.locator("#view .finance-planning-hub")).toBeVisible();
   } else if (isBankingHubModule(moduleId)) {
-    await expect(page.locator("#view .moneta-financial-hub")).toBeVisible();
+    await expect(page.locator("#view .finance-financial-hub")).toBeVisible();
   } else {
     await expect(page.locator('#view [data-operational-module="' + moduleId + '"]')).toBeVisible();
   }
