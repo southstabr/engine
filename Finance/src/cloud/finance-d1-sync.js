@@ -250,7 +250,7 @@ function snapshotForProfile(profile,profileIndex,sourceStore) {
 }
 async function getHubToken(force=false) {
   if(!force&&activeToken&&Date.now()<activeTokenExpiresAt-30000)return activeToken;
-  const request=globalThis.window?.SouthstarHubAPI?.request;
+  const request=globalThis.window?.SouthstabrCoreAPI?.request;
   if(typeof request!=="function")throw Object.assign(new Error("The shared SOUTHSTAR HUB client is unavailable."),{status:503,code:"hub_client_unavailable"});
   let data;
   try{
