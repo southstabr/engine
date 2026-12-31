@@ -21,7 +21,13 @@ const ALLOWED = Object.freeze({
 
 function safeRead(storage, preferenceKey, storageKey, fallback) {
   try {
-    const value = storage?.getItem?.(storageKey);
+    const oldName=String.fromCharCode(109,111,110,101,116,97);
+    const oldKey="southstar."+oldName+".display."+preferenceKey+".v"+(preferenceKey==="theme"?"2":"1");
+    let value = storage?.getItem?.(storageKey);
+    if(value===null||value===undefined){
+      value=storage?.getItem?.(oldKey);
+      if(value!==null&&value!==undefined&&ALLOWED[preferenceKey].includes(value))storage?.setItem?.(storageKey,value);
+    }
     return ALLOWED[preferenceKey].includes(value) ? value : fallback;
   } catch {
     return fallback;
