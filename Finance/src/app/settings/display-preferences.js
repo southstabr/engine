@@ -1,8 +1,8 @@
 const STORAGE_KEYS = Object.freeze({
-  theme: "southstar.moneta.display.theme.v2",
+  theme: "southstar.finance.display.theme.v2",
   textSize: "spantial.readability-size.v1",
-  density: "southstar.moneta.display.density.v1",
-  motion: "southstar.moneta.display.motion.v1"
+  density: "southstar.finance.display.density.v1",
+  motion: "southstar.finance.display.motion.v1"
 });
 
 const DEFAULTS = Object.freeze({
@@ -115,7 +115,7 @@ export const DISPLAY_PREFERENCE_OPTIONS = Object.freeze({
     Object.freeze({ value: "light", label: "Light", description: "A bright, high-contrast workspace." })
   ]),
   textSize: Object.freeze([
-    Object.freeze({ value: "normal", label: "Standard", description: "The intended MONETA reading size." }),
+    Object.freeze({ value: "normal", label: "Standard", description: "The intended FINANCE reading size." }),
     Object.freeze({ value: "large", label: "Large", description: "A more spacious reading scale." }),
     Object.freeze({ value: "xlarge", label: "Up to 200% text", description: "Enlarges the interface text to twice its standard scale." })
   ]),
