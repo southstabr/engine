@@ -40,7 +40,7 @@ Os importadores de formatos históricos são fronteiras explícitas de migraçã
 
 ## Dados remotos e HUB
 
-O Neon mantém a identidade, autenticação, sessões, memberships, assinaturas e pagamentos, distribuídos entre DIRECTORY, ACCOUNTS A e ACCOUNTS B. Os registos financeiros e backups cifrados do Finance ficam no Cloudflare D1, servidos pelo Worker `finance-api`; o Neon não armazena workspaces financeiros. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais. Não existe um projeto Neon USER DATA/Content na arquitetura actual.
+O Neon mantém a identidade, autenticação, sessões, memberships, assinaturas e pagamentos, distribuídos entre DIRECTORY e ACCOUNTS A/B/C. Os registos financeiros e backups cifrados do Finance ficam no D1 `southstabr_finance_clean`, acessado exclusivamente pelo Obsidian através do Finance ingress. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais; sua verificação de membership usa o ingresso dedicado Studio → Obsidian → Core provider. Não existe um projeto Neon USER DATA/Content na arquitetura actual.
 
 Na inspeção atual, as tabelas de conteúdo estavam vazias. Nenhuma migração remota de conteúdo foi executada durante esta auditoria.
 
