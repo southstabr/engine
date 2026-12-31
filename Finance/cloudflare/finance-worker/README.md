@@ -1,8 +1,22 @@
 # SOUTHSTABR Finance Cloudflare Worker
 
-This Worker is the application API for Finance personal records. It uses the `southstabr_finance` D1 database through the `FINANCE_DB` binding.
+This is the **legacy direct-D1 Worker**, not the final architecture. It currently serves Finance from `https://finance-api.southstabr-api.workers.dev` and owns the live `FINANCE_DB` binding. Keep it available until the Obsidian Finance ingress has been deployed, tested and switched over.
 
-## Data boundary
+## Current live boundary (not yet cut over)
+
+- This Worker still reads/writes D1 directly.
+- Its `AUTH_TOKEN_SECRET` and `FINANCE_DATA_ENCRYPTION_KEY` bindings remain here; Cloudflare does not expose their values through metadata.
+- The Engine browser client still points to this Worker.
+- Do not remove these bindings or rotate the encryption key until the Obsidian replacement is verified and a complete D1/backup recovery test has passed.
+
+## Target Obsidian boundary
+
+- Finance browser client → Finance ingress → signed Cloudflare Service Binding → Obsidian `/v1/data/finance/execute` → Obsidian Finance provider → D1.
+- Obsidian must verify the Core-issued short-lived user assertion, account scope, area entitlement and action policy before dispatching to D1.
+- The browser never receives D1, encryption or service HMAC credentials.
+- The Obsidian Finance ingress source exists in `southstabr/obsidian`, but is not deployed yet.
+
+## Data boundary (legacy behavior)
 
 - Neon stores account identity, credentials, sessions, subscriptions and central product access only.
 - Finance records and encrypted recovery snapshots are stored in Cloudflare D1.
@@ -34,7 +48,7 @@ This Worker is the application API for Finance personal records. It uses the `so
 ## Required bindings and secrets
 
 - D1 binding: `FINANCE_DB`.
-- `AUTH_TOKEN_SECRET`: shared only with the Neon HUB Function. Used to verify 120-second signed Finance tokens locally. The revocation and entitlement propagation window is bounded by token expiry.
+- `AUTH_TOKEN_SECRET`: legacy shared secret with the Neon HUB Function. It remains here only until the signed Obsidian assertion path is deployed and tested.
 - `FINANCE_DATA_ENCRYPTION_KEY`: 32-byte base64url key used for AES-256-GCM encryption at rest.
 
-The worker is published at `https://finance-api.southstabr-api.workers.dev`.
+The legacy worker remains published at `https://finance-api.southstabr-api.workers.dev`. It is the current production bypass and must not be mistaken for the Obsidian ingress.
