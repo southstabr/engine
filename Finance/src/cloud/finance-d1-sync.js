@@ -1,11 +1,11 @@
-import { blankState, STORAGE_KEY } from "../moneta/core.js";
+import { blankState, STORAGE_KEY } from "../finance/core.js";
 import {
   loadProfileIndex,
   loadProfileState,
   PROFILE_INDEX_KEY,
   PROFILE_DATA_PREFIX,
   CURRENCY_PROFILES
-} from "../moneta/profiles.js";
+} from "../finance/profiles.js";
 
 const FINANCE_API_URL = "https://finance-api.southstabr-api.workers.dev";
 const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
@@ -506,7 +506,7 @@ export async function initializeFinanceD1Sync(bootstrapToken=null) {
   globalThis.__FINANCE_ACCOUNT_LOCKED__=false;
   window.__FINANCE_STORAGE_STATE__={mode:"cloudflare-d1",state:"saved",savedAt:lastSyncAt,error:null,userId:signedInUserId};
   startIdentityWatch();
-  window.addEventListener("moneta:local-change",scheduleSync);
+  window.addEventListener("finance:local-change",scheduleSync);
   window.addEventListener("online",()=>void syncNow());
   window.addEventListener("finance:force-sync",()=>void syncNow());
   window.addEventListener("beforeunload",event=>{
