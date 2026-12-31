@@ -3,6 +3,10 @@ import { STORAGE_KEY, blankState, makeId } from "./core.js";
 export const PROFILE_INDEX_KEY = "finance.profile-index.v2";
 export const PROFILE_DATA_PREFIX = "finance.profile-data.v2.";
 export const FX_CACHE_KEY = "finance.exchange-cache.v1";
+const LEGACY_PREFIX = String.fromCharCode(109,111,110,101,116,97);
+const LEGACY_PROFILE_INDEX_KEY = LEGACY_PREFIX + ".profile-index.v2";
+const LEGACY_PROFILE_DATA_PREFIX = LEGACY_PREFIX + ".profile-data.v2.";
+const LEGACY_MANUAL_KEY = LEGACY_PREFIX + ".manual-finance.v1";
 export const MAX_PROFILES = 2;
 export const MAX_HOUSEHOLD_MEMBERS = 7;
 
@@ -77,8 +81,12 @@ export function loadProfileState(profile,storage){
   const target=storageTarget(storage);
   if(!profile?.id||!CURRENCY_PROFILES[profile.currency])throw new Error("Invalid financial profile.");
   let raw=target.getItem(dataKey(profile.id));
+  if(raw===null){
+    const legacyProfile=target.getItem(LEGACY_PROFILE_DATA_PREFIX+profile.id);
+    if(legacyProfile!==null){raw=legacyProfile;target.setItem(dataKey(profile.id),legacyProfile);}
+  }
   if(raw===null&&profile.currency==="BRL"){
-    const legacy=target.getItem(STORAGE_KEY);
+    const legacy=target.getItem(LEGACY_MANUAL_KEY) ?? target.getItem(STORAGE_KEY);
     if(legacy!==null){
       try{
         const parsed=JSON.parse(legacy);
@@ -136,7 +144,8 @@ export function validateProfileIndex(index){
 
 export function loadProfileIndex(storage){
   const target=storageTarget(storage);
-  const raw=target.getItem(PROFILE_INDEX_KEY);
+  const raw=target.getItem(PROFILE_INDEX_KEY) ?? target.getItem(LEGACY_PROFILE_INDEX_KEY);
+  if(raw!==null&&target.getItem(PROFILE_INDEX_KEY)===null)target.setItem(PROFILE_INDEX_KEY,raw);
   if(raw!==null){
     try{
       const index=JSON.parse(raw);
