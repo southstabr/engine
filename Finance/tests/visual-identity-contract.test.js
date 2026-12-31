@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { MODULES, GROUPS } from "../src/moneta/catalog.js";
+import { MODULES, GROUPS } from "../src/finance/catalog.js";
 
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const shell = await readFile(new URL("../src/bank-shell.css", import.meta.url), "utf8");
-const app = await readFile(new URL("../src/moneta/app.js", import.meta.url), "utf8");
-const views = await readFile(new URL("../src/moneta/views.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/finance/app.js", import.meta.url), "utf8");
+const views = await readFile(new URL("../src/finance/views.js", import.meta.url), "utf8");
 
 test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 storage are confirmed", () => {
   assert.match(page, /<html lang="en-CA">/);
@@ -18,8 +18,8 @@ test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 stora
   assert.match(page, /src\/hub-access\.js/);
   assert.match(page, /initializeFinanceD1Sync/);
   assert.match(page, /initializeFinanceD1Sync\(membership===true\?null:membership\)/);
-  assert.ok(page.indexOf("initializeFinanceD1Sync(") < page.indexOf('import("./src/moneta/app.js")'), "Finance starts only after D1 storage is ready");
-  assert.match(page, /src\/moneta\/app\.js/);
+  assert.ok(page.indexOf("initializeFinanceD1Sync(") < page.indexOf('import("./src/finance/app.js")'), "Finance starts only after D1 storage is ready");
+  assert.match(page, /src\/finance\/app\.js/);
   assert.doesNotMatch(page, /supabase|firebase/i);
 });
 
@@ -49,7 +49,7 @@ test("the app stores local profile data and keeps external market data in its de
   assert.match(app, /loadProfileIndex/);
   assert.match(views, /Export profile backup/);
   assert.doesNotMatch(app, /\bfetch\s*\(|XMLHttpRequest|supabase|firebase|plaid/i);
-  const exchange = await readFile(new URL("../src/moneta/exchange.js", import.meta.url), "utf8");
+  const exchange = await readFile(new URL("../src/finance/exchange.js", import.meta.url), "utf8");
   assert.match(exchange, /AwesomeAPI/);
   assert.match(exchange, /Banco Central/);
   assert.match(exchange, /Frankfurter/);
