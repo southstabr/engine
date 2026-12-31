@@ -193,7 +193,7 @@ test("transaction reversal and edit preserve immutable audit snapshots",()=>{
 
 test("reversing a utility payment restores the bill balance and keeps its audit trail",()=>{
   const initial=stateWithUtilityBill();
-  initial.financialWorkspace.utilityBills[0].dueDate="2026-12-30";
+  initial.financialWorkspace.utilityBills[0].dueDate="2027-01-30";
   let state=recordUtilityBillPayment(initial,"water-dec",{amountCents:2000,date:"2026-12-16",accountId:"cash"});
   const payment=state.transactions[0];
   state=reverseTransactionWithAudit(state,payment.id,"Pagamento lançado na factura errada");
