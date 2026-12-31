@@ -18,7 +18,7 @@ function createRoot() {
   return { documentElement: { dataset: {} } };
 }
 
-test("MONETA opens with a light banking theme and standard typography", () => {
+test("FINANCE opens with a light banking theme and standard typography", () => {
   const storage = new MemoryStorage();
   assert.deepEqual(readDisplayPreferences(storage), {
     theme: "light", textSize: "normal", density: "comfortable", motion: "system"
@@ -27,7 +27,7 @@ test("MONETA opens with a light banking theme and standard typography", () => {
 
 test("the new banking default is not overridden by a saved dark Atlas preference", () => {
   const storage = new MemoryStorage();
-  storage.setItem("southstar.moneta.display.theme.v1", "dark");
+  storage.setItem("southstar.finance.display.theme.v1", "dark");
   assert.equal(readDisplayPreferences(storage).theme, "light");
 });
 
@@ -65,9 +65,9 @@ test("unsupported display values cannot be persisted", () => {
   });
 });
 
-test("the shared SOUTHSTABR theme cookie overrides stale local values and receives MONETA changes", () => {
+test("the shared SOUTHSTABR theme cookie overrides stale local values and receives FINANCE changes", () => {
   const storage = new MemoryStorage();
-  storage.setItem("southstar.moneta.display.theme.v2", "dark");
+  storage.setItem("southstar.finance.display.theme.v2", "dark");
   const originalWindow = globalThis.window;
   let theme = "light";
   let notifications = 0;
@@ -86,7 +86,7 @@ test("the shared SOUTHSTABR theme cookie overrides stale local values and receiv
     const root = createRoot();
     setDisplayPreference("theme", "dark", { storage, root });
     assert.equal(theme, "dark");
-    assert.equal(storage.getItem("southstar.moneta.display.theme.v2"), null);
+    assert.equal(storage.getItem("southstar.finance.display.theme.v2"), null);
     assert.equal(root.documentElement.dataset.theme, "dark");
     assert.equal(notifications, 1);
   } finally {
@@ -95,7 +95,7 @@ test("the shared SOUTHSTABR theme cookie overrides stale local values and receiv
   }
 });
 
-test("the MONETA device-theme option clears the shared override without losing its local choice", () => {
+test("the FINANCE device-theme option clears the shared override without losing its local choice", () => {
   const storage = new MemoryStorage();
   const originalWindow = globalThis.window;
   let theme = "dark";
@@ -113,7 +113,7 @@ test("the MONETA device-theme option clears the shared override without losing i
     const root = createRoot();
     setDisplayPreference("theme", "system", { storage, root });
     assert.equal(theme, null);
-    assert.equal(storage.getItem("southstar.moneta.display.theme.v2"), "system");
+    assert.equal(storage.getItem("southstar.finance.display.theme.v2"), "system");
     assert.equal(root.documentElement.dataset.theme, "light");
     assert.equal(readDisplayPreferences(storage).theme, "system");
   } finally {
