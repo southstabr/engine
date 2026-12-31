@@ -33,12 +33,12 @@ Este documento descreve as regras que o código actual deve preservar. Não é u
 
 ## Persistência e compatibilidade
 
-1. O runtime publicado é `index.html` → `src/moneta/app.js`. Em produção, os perfis financeiros pertencem à conta autenticada e a fonte persistente de verdade é o Cloudflare D1, através do Worker `finance-api`.
+1. O runtime publicado é `index.html` → `src/finance/app.js`. Em produção, os perfis financeiros pertencem à conta autenticada e a fonte persistente de verdade é o Cloudflare D1, através do Worker `finance-api`.
 2. O runtime mantém uma cópia de trabalho em memória durante a sessão. Essa memória não substitui a gravação remota: uma alteração só pode ser apresentada como guardada depois de a sincronização D1 ser confirmada. Conflitos e falhas permanecem estados explícitos.
 3. O conteúdo remoto de perfis e registos é cifrado antes de ser persistido no D1. O esquema remoto mantém perfis, registos, backups, auditoria e operações idempotentes separados por utilizador e moeda.
 4. O conteúdo legado encontrado no navegador é tratado como origem de migração, não como armazenamento activo em produção. A importação exige decisão explícita, gravação remota, leitura de verificação e só depois remove as chaves exactas que foram importadas. Outros formatos legados não reconhecidos permanecem preservados.
 5. Em `localhost` e `127.0.0.1`, o runtime pode usar armazenamento local para desenvolvimento e testes; esta excepção não se aplica ao domínio publicado.
-6. O formato V4 pertence à árvore modular alternativa em `src/app.js`, `src/application/`, `src/domain/` e `src/infrastructure/`. Essa árvore não é o runtime servido pelo entrypoint publicado e não deve ser confundida com o formato de perfil V2 utilizado por `src/moneta/` nem com as migrações SQL do D1.
+6. O formato V4 pertence à árvore modular alternativa em `src/app.js`, `src/application/`, `src/domain/` e `src/infrastructure/`. Essa árvore não é o runtime servido pelo entrypoint publicado e não deve ser confundida com o formato de perfil V2 utilizado por `src/finance/` nem com as migrações SQL do D1.
 7. Dados inválidos não são corrigidos nem descartados silenciosamente. Um erro de gravação não deve ser apresentado como sucesso; a última versão persistida deve ser preservada.
 8. Valores monetários usam inteiros seguros em centavos. A separação por moeda não converte saldos automaticamente nem mistura perfis BRL, CAD e USD.
 
