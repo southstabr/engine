@@ -67,7 +67,7 @@ function safeHubDestination(rawUrl,fallbackPath){
  }catch{return new URL(fallbackPath,HUB_SITE_ORIGIN).href;}
 }
 async function requestFinanceAccessToken(){
- const request=window.SouthstarHubAPI?.request;
+ const request=window.SouthstabrCoreAPI?.request;
  if(typeof request!=="function")throw Object.assign(new Error("The shared SOUTHSTAR HUB client is unavailable."),{code:"hub_client_unavailable"});
  let data;
  try{
