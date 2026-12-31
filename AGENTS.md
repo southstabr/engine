@@ -1,7 +1,7 @@
 # Instruções de manutenção
 
 - Leia `docs/ARCHITECTURE.md` e `docs/FINANCIAL_INVARIANTS.md` antes de alterações estruturais.
-- O entrypoint publicado é `index.html` e carrega `src/moneta/app.js`. Não trate `src/bootstrap.js` ou `src/app.js` como runtime publicado.
+- O entrypoint publicado é `index.html` e carrega `src/finance/app.js`. Não trate `src/bootstrap.js` ou `src/app.js` como runtime publicado.
 - A divergência entre o runtime publicado e a arquitetura financeira modular está documentada em `docs/ARCHITECTURE.md`. Não replique funcionalidades nas duas árvores nem troque o entrypoint antes de uma migração de dados testada.
 - Na arquitetura financeira modular, importe diretamente de `src/domain/{core,planning,credit,operations,analytics,migration}/`; não recrie fachadas no nível `src/domain/`.
 - Mantenha alterações pequenas; não reformate ficheiros inteiros para uma mudança localizada.
