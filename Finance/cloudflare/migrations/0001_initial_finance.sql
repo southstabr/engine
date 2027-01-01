@@ -1,5 +1,5 @@
 -- SOUTHSTABR Finance D1 initial schema.
--- Personal financial records remain outside Neon and are scoped to the authenticated HUB user.
+-- Personal financial records are scoped to the authenticated Obsidian account.
 
 CREATE TABLE IF NOT EXISTS finance_schema_migrations (
   version TEXT PRIMARY KEY NOT NULL,
