@@ -295,6 +295,9 @@ async function financeRequest(path,options={}) {
   }
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
+    if(response.status===503||response.status===429){
+      window.SouthstabrAvailabilityGate?.show({code:data.error||"finance_provider_unavailable",availability:data.availability||null,status:response.status});
+    }
     const error=new Error(data.message||data.error||"Finance could not save the current records.");
     error.status=response.status;
     error.code=data.error;
