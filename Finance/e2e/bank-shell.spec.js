@@ -1,11 +1,24 @@
 import { test, expect } from "@playwright/test";
 
+async function assertAvailabilityGateHidden(page) {
+  const gate = page.locator("#southstabr-availability-gate");
+  await expect(gate).toHaveCount(1);
+  await expect(gate).toBeHidden();
+  const state = await gate.evaluate(element => ({
+    hidden: element.hidden,
+    display: getComputedStyle(element).display,
+    pointerEvents: getComputedStyle(element).pointerEvents
+  }));
+  expect(state).toEqual({ hidden: true, display: "none", pointerEvents: "none" });
+}
+
 test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
   const startupDiagnostics=[];
   page.on("pageerror",error=>startupDiagnostics.push("PAGEERROR "+error.message));
   page.on("console",message=>{if(message.type()==="error")startupDiagnostics.push("CONSOLE "+message.text());});
   page.on("requestfailed",request=>startupDiagnostics.push("REQUEST "+request.url().split("?")[0]+" "+(request.failure()?.errorText||"failed")));
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await expect(page).toHaveTitle(/Finance/);
   try {
     await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
@@ -32,6 +45,7 @@ test("Finance opens as a manual personal-finance workspace with twenty-four area
 
 test("a client service supports multiple amounts and only becomes income when received", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="clients"]').click();
   await page.getByRole("button", { name: /Add clients/ }).click();
 
@@ -62,6 +76,7 @@ test("a client service supports multiple amounts and only becomes income when re
 
 test("expected income remains a forecast until a receipt is recorded", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="income-sources"]').click();
   await page.getByRole("button", { name: /Add income sources/ }).click();
   await page.getByLabel("Income source", { exact: true }).fill("Expected freelance work");
@@ -76,6 +91,7 @@ test("expected income remains a forecast until a receipt is recorded", async ({ 
 
 test("the service calculator adds multiple line items and saves a quote", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="work-calculator"]').click();
   const form = page.locator("[data-quote-form]");
   await form.locator('[name="name"]').fill("Monthly website support");
@@ -95,6 +111,7 @@ test("the service calculator adds multiple line items and saves a quote", async 
 
 test("a second currency profile has its own ledger and can be switched", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.getByRole("button", { name: "Profiles", exact: true }).click();
   const form = page.locator("[data-create-profile-form]");
   await form.locator('[name="currency"]').selectOption("CAD");
@@ -110,6 +127,7 @@ test("a second currency profile has its own ledger and can be switched", async (
 
 test("household roster supports seven named people including the owner", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="household"]').click();
   const form = page.locator("[data-member-form]");
   await form.locator('[name="name"]').fill("Alex");
@@ -120,6 +138,7 @@ test("household roster supports seven named people including the owner", async (
 
 test("grocery prices feed shopping totals and a single confirmed expense", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="groceries"]').click();
 
   const productForm = page.locator("[data-grocery-product-form]");
@@ -157,6 +176,7 @@ test("grocery prices feed shopping totals and a single confirmed expense", async
 
 test("currency intelligence distinguishes conversion rates from national price levels", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await page.locator('.workspace-link[data-module="currency-intelligence"]').click();
   await expect(page.getByRole("heading", { name: /Currency and purchasing-power intelligence/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /World Bank indicator/ })).toBeVisible();
