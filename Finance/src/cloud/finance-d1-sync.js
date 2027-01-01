@@ -294,7 +294,7 @@ async function financeRequest(path,options={}) {
     response=await fetch(FINANCE_API_URL+path,{...options,headers,credentials:"omit",cache:"no-store"});
   }
   if(response.status===401||response.status===403){
-    lockFinanceForAccountChange("Finance access was rejected after token renewal. Reload after confirming the current SOUTHSTAR HUB session.");
+    lockFinanceForAccountChange("Finance access was rejected by the current SOUTHSTAR HUB session. Reload after confirming the active account.");
   }
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
