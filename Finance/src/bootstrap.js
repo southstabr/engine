@@ -46,6 +46,11 @@ try {
     await boot.complete();
   }
 } catch (error) {
-  boot.fail(error);
+  if (window.SouthstabrAvailabilityGate?.isActive?.()) {
+    await waitForAvailabilityRecovery();
+    window.location.reload();
+  } else {
+    boot.fail(error);
+  }
   console.error("Finance could not complete startup.", error);
 }
