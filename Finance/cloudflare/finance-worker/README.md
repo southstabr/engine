@@ -14,7 +14,7 @@ The ingress does not connect to D1. It sends a signed service request to Obsidia
 
 ## Credential ownership
 
-All Neon connection strings, the D1 binding, Finance encryption key, Core session assertion key, service HMAC secrets and Stripe webhook signing secret are held by the Obsidian Worker as protected bindings. No database or service secret belongs in browser code or the Engine repository.
+The D1 bindings, Finance encryption key, Core session assertion key, service HMAC secrets and Stripe webhook signing secret are held by the Obsidian Worker as protected bindings. Obsidian owns the database and service credentials. No database or service secret belongs in browser code or the Engine repository.
 
 ## Data and schema
 
