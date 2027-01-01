@@ -79,7 +79,7 @@ async function requestFinanceAccessToken(){
  }catch(error){
   const reason=error.data?.reason;
   if(error.status===401)return {authorized:false,reason:"login_required"};
-  if(error.status===423&&(error.code==="account_restricted"||error.data?.error==="account_restricted"||reason==="account_restricted"))
+  if((error.status===423||error.status===403)&&(error.code==="account_restricted"||error.data?.error==="account_restricted"||reason==="account_restricted"))
     return {authorized:false,reason:"account_restricted",message:error.message||error.data?.message||"Your account is temporarily restricted from product areas. Dashboard and contest access remain available."};
   if(error.status===403&&(reason==="family_area_disabled"||reason==="family_product_access_disabled"||error.code==="family_area_disabled"||error.code==="family_product_access_disabled"))
     return {authorized:false,reason:reason||error.code,message:error.message||error.data?.message};
