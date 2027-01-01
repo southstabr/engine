@@ -22,3 +22,7 @@ test("Finance does not open D1 until central membership is confirmed and resumes
   assert.match(bootstrap, /southstabr:availability-restored/);
   assert.match(bootstrap, /if \(membership === false\)/);
 });
+
+test("Finance restarts an incomplete startup only after the shared gate reports recovery", () => {
+  assert.match(bootstrap, /await waitForAvailabilityRecovery\(\);\s*window\.location\.reload\(\);/);
+});
