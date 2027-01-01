@@ -122,7 +122,7 @@ test("Finance obtains one bounded HUB token for the initial access and D1 sessio
   assert.match(gate, /const delays=\[0,500,1500\]/);
   assert.doesNotMatch(gate, /for\(;;\)/);
   assert.match(gate, /return decision/);
-  assert.match(page, /initializeFinanceD1Sync\(membership===true\?null:membership\)/);
+  assert.match(page, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
   assert.match(sync, /export async function initializeFinanceD1Sync\(bootstrapToken=null\)/);
   assert.match(sync, /activeToken=bootstrapToken\.token/);
   assert.match(sync, /await getHubToken\(true\)/);
