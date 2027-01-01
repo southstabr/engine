@@ -24,3 +24,11 @@ test("Finance data requests use the Obsidian ingress and never address the retir
  assert.doesNotMatch(client,/finance-api\.southstabr-api\.workers\.dev/);
  assert.doesNotMatch(client,/FINANCE_DATA_ENCRYPTION_KEY|AUTH_TOKEN_SECRET|FINANCE_DB/);
 });
+
+test("account-sharing enforcement is rendered as a restriction and never as a membership renewal",()=>{
+ assert.match(source,/error\.status===423\|\|error\.status===403/);
+ assert.match(source,/error\.data\?\.error==="account_restricted"/);
+ assert.match(source,/reason==="account_restricted"/);
+ assert.match(source,/"ACCOUNT ACCESS RESTRICTED"/);
+ assert.match(source,/temporarily restricted from product areas/);
+});
