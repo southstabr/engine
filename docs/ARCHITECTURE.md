@@ -40,7 +40,7 @@ Os importadores de formatos históricos são fronteiras explícitas de migraçã
 
 ## Dados remotos e HUB
 
-O Obsidian é a autoridade exclusiva de identidade, autenticação, sessões, memberships, assinaturas e pagamentos, com persistência de contas no Cloudflare D1 #7. Os registos financeiros e backups cifrados do Finance ficam no D1 `southstabr_finance_clean`, acessado exclusivamente pelo Obsidian através do Finance ingress. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais; sua verificação de membership usa o Core ingress → Obsidian → Core provider. Não há dependência de Neon nem projeto externo de identidade na arquitetura actual.
+O Obsidian é a autoridade exclusiva de identidade, autenticação, sessões, memberships, assinaturas e pagamentos, com persistência de contas no Cloudflare D1 #7. Os registos financeiros e backups cifrados do Finance ficam no D1 `southstabr_finance_clean`, acessado exclusivamente pelo Obsidian através do Finance ingress. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais; sua verificação de membership usa o Core ingress → Obsidian → Core provider. Toda a identidade e autorização são fornecidas exclusivamente pelo Obsidian.
 
 Na inspeção atual, as tabelas de conteúdo estavam vazias. Nenhuma migração remota de conteúdo foi executada durante esta auditoria.
 
