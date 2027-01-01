@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const hubAccess = await readFile(new URL("../src/hub-access.js", import.meta.url), "utf8");
 const sync = await readFile(new URL("../src/cloud/finance-d1-sync.js", import.meta.url), "utf8");
-const bootstrap = await readFile(new URL("../src/bootstrap.js", import.meta.url), "utf8");
+const bootstrap = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("Finance uses the shared platform outage screen for central authentication failures", () => {
   assert.match(hubAccess, /availability\?\.status==="unavailable"/);
