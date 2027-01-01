@@ -77,6 +77,10 @@ async function requestFinanceAccessToken(){
    body:JSON.stringify({accessKey:FINANCE_ACCESS_KEY})
   });
  }catch(error){
+  if(error.data?.availability?.status==="unavailable"||error.status===503&&["AUTHORIZATION_UNAVAILABLE","COORDINATOR_UNAVAILABLE","central_gateway_unavailable"].includes(error.code)){
+   window.SouthstabrAvailabilityGate?.show({code:error.code||"central_gateway_unavailable",availability:error.data?.availability||null});
+   return {authorized:false,reason:"service_unavailable",availabilityUnavailable:true};
+  }
   const reason=error.data?.reason;
   if(error.status===401)return {authorized:false,reason:"login_required"};
   if((error.status===423||error.status===403)&&(error.code==="account_restricted"||error.data?.error==="account_restricted"||reason==="account_restricted"))
@@ -110,6 +114,7 @@ async function waitForInitialHubDecision(){
  return null;
 }
 function denyAndRedirect(decision){
+ if(decision.availabilityUnavailable)return;
  const loginRequired=decision.reason==="login_required";
  const paymentRequired=decision.reason==="payment_required"||decision.reason==="membership_required";
  const familyDisabled=decision.reason==="family_area_disabled"||decision.reason==="family_product_access_disabled";
