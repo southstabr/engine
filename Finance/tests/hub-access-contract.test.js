@@ -32,3 +32,11 @@ test("account-sharing enforcement is rendered as a restriction and never as a me
  assert.match(source,/"ACCOUNT ACCESS RESTRICTED"/);
  assert.match(source,/temporarily restricted from product areas/);
 });
+
+
+test("a principal-account penalty is enforced by the central access gate for dependent Finance sessions",()=>{
+ assert.match(source,/reason==="account_restricted"/);
+ assert.match(source,/decision\.message\|\|"This account is temporarily restricted from product areas/);
+ assert.match(source,/The Dashboard, account security and contest remain available/);
+ assert.match(source,/if\(!loginRequired&&!paymentRequired\)return/);
+});
