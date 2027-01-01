@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const hubAccess = await readFile(new URL("../src/hub-access.js", import.meta.url), "utf8");
 const sync = await readFile(new URL("../src/cloud/finance-d1-sync.js", import.meta.url), "utf8");
+const bootstrap = await readFile(new URL("../src/bootstrap.js", import.meta.url), "utf8");
 
 test("Finance uses the shared platform outage screen for central authentication failures", () => {
   assert.match(hubAccess, /availability\?\.status==="unavailable"/);
@@ -14,4 +15,10 @@ test("Finance uses the shared platform outage screen for central authentication 
 test("Finance locks its workspace when the D1 ingress reports capacity or provider unavailability", () => {
   assert.match(sync, /response\.status===503\|\|response\.status===429/);
   assert.match(sync, /SouthstabrAvailabilityGate\?\.show/);
+});
+
+test("Finance does not open D1 until central membership is confirmed and resumes after recovery", () => {
+  assert.match(bootstrap, /while \(membership === false && window\.SouthstabrAvailabilityGate\?\.isActive\?\.\(\)\)/);
+  assert.match(bootstrap, /southstabr:availability-restored/);
+  assert.match(bootstrap, /if \(membership === false\)/);
 });
