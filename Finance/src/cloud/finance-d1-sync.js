@@ -293,6 +293,9 @@ async function financeRequest(path,options={}) {
     headers.set("Authorization","Bearer "+fresh);
     response=await fetch(FINANCE_API_URL+path,{...options,headers,credentials:"omit",cache:"no-store"});
   }
+  if(response.status===401||response.status===403){
+    lockFinanceForAccountChange("Finance access was rejected after token renewal. Reload after confirming the current SOUTHSTAR HUB session.");
+  }
   const data=await response.json().catch(()=>({}));
   if(!response.ok){
     const capacityCodes=new Set(["GLOBAL_CAPACITY_LIMIT","SERVICE_CAPACITY_LIMIT","SERVICE_RATE_LIMIT","QUEUE_FULL","QUEUE_WAIT_EXPIRED"]);
