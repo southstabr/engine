@@ -79,6 +79,8 @@ async function requestFinanceAccessToken(){
  }catch(error){
   const reason=error.data?.reason;
   if(error.status===401)return {authorized:false,reason:"login_required"};
+  if(error.status===423&&(error.code==="account_restricted"||error.data?.error==="account_restricted"||reason==="account_restricted"))
+    return {authorized:false,reason:"account_restricted",message:error.message||error.data?.message||"Your account is temporarily restricted from product areas. Dashboard and contest access remain available."};
   if(error.status===403&&(reason==="family_area_disabled"||reason==="family_product_access_disabled"||error.code==="family_area_disabled"||error.code==="family_product_access_disabled"))
     return {authorized:false,reason:reason||error.code,message:error.message||error.data?.message};
   if(error.status===403&&error.code==="product_access_required")
@@ -112,9 +114,12 @@ function denyAndRedirect(decision){
  const paymentRequired=decision.reason==="payment_required"||decision.reason==="membership_required";
  const familyDisabled=decision.reason==="family_area_disabled"||decision.reason==="family_product_access_disabled";
  const unavailable=decision.reason==="area_temporarily_unavailable"||decision.reason==="area_registry_unavailable";
- const target=safeHubDestination(decision.redirectUrl,loginRequired||familyDisabled||unavailable?"/account/":"/renewal/");
+ const accountRestricted=decision.reason==="account_restricted";
+ const target=safeHubDestination(decision.redirectUrl,loginRequired||familyDisabled||unavailable||accountRestricted?"/account/":"/renewal/");
  const description=loginRequired
   ?"Sign in to your SOUTHSTAR HUB account before opening Finance. This application will not start without HUB authorisation."
+  :accountRestricted
+   ?(decision.message||"This account is temporarily restricted from product areas. The Dashboard, account security and contest remain available.")
   :familyDisabled
    ?"The Family owner has not granted Finance access to this guest account. Ask the owner to enable this area. Your financial records have not been changed."
    :unavailable
@@ -125,7 +130,7 @@ function denyAndRedirect(decision){
  showGate(
   "Access denied",
   description,
-  loginRequired?"HUB SIGN-IN REQUIRED":familyDisabled?"FAMILY AREA ACCESS DISABLED":unavailable?"AREA TEMPORARILY UNAVAILABLE":paymentRequired?"MEMBERSHIP ACCESS REQUIRED":"HUB ACCESS NOT VERIFIED",
+  loginRequired?"HUB SIGN-IN REQUIRED":accountRestricted?"ACCOUNT ACCESS RESTRICTED":familyDisabled?"FAMILY AREA ACCESS DISABLED":unavailable?"AREA TEMPORARILY UNAVAILABLE":paymentRequired?"MEMBERSHIP ACCESS REQUIRED":"HUB ACCESS NOT VERIFIED",
   target,
   loginRequired?"Sign in at SOUTHSTAR HUB":paymentRequired?"Review membership at SOUTHSTAR HUB":"Open SOUTHSTAR HUB"
  );
