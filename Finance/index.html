@@ -61,20 +61,45 @@
   <script type="module">
     import { requireHubMembership } from "./src/hub-access.js";
     import { initializeFinanceD1Sync } from "./src/cloud/finance-d1-sync.js";
+
+    function waitForAvailabilityRecovery() {
+      return new Promise(resolve => {
+        const finish = () => {
+          window.removeEventListener("southstabr:availability-restored", finish);
+          resolve();
+        };
+        window.addEventListener("southstabr:availability-restored", finish, { once: true });
+        if (!window.SouthstabrAvailabilityGate?.isActive?.()) finish();
+      });
+    }
+
+    async function startFinance() {
+      let membership = await requireHubMembership();
+      while (membership === false && window.SouthstabrAvailabilityGate?.isActive?.()) {
+        await waitForAvailabilityRecovery();
+        membership = await requireHubMembership();
+      }
+      if (membership !== true && membership?.authorized !== true) return false;
+      await initializeFinanceD1Sync(membership === true ? null : membership);
+      await import("./src/finance/app.js");
+      return true;
+    }
+
     try {
       await window.SouthstarLanguage?.ready;
-      const membership=await requireHubMembership();
-      if(membership===true||membership?.authorized===true){
-        await initializeFinanceD1Sync(membership===true?null:membership);
-        await import("./src/finance/app.js");
-      }
+      await startFinance();
       // The access decision and initial workspace render are complete.
       window.__southstabrReleasePreloader?.();
     } catch (error) {
-      document.getElementById("app").innerHTML =
-        '<main style="max-width:560px;margin:12vh auto;padding:24px;font:14px system-ui;color:#263b30">' +
-        '<h1>Finance could not start securely.</h1><p>Your financial data has not been deleted. Check your connection or contact support before using this workspace.</p></main>';
-      console.error("Finance startup failed.", error);
+      if (window.SouthstabrAvailabilityGate?.isActive?.()) {
+        await waitForAvailabilityRecovery();
+        window.location.reload();
+      } else {
+        document.getElementById("app").innerHTML =
+          '<main style="max-width:560px;margin:12vh auto;padding:24px;font:14px system-ui;color:#263b30">' +
+          '<h1>Finance could not start securely.</h1><p>Your financial data has not been deleted. Check your connection or contact support before using this workspace.</p></main>';
+        console.error("Finance startup failed.", error);
+      }
       window.__southstabrReleasePreloader?.();
     }
   </script>
