@@ -29,3 +29,10 @@ npm run test:e2e
 Do not replace the production entrypoint or extend the alternate application tree until the existing profile data has a tested, reversible migration path.
 
 All changes and publication use the `main` branch.
+
+
+## Obsidian authority and Finance boundary
+
+Finance is an application area, not an identity authority. Its browser code requests a short-lived Finance access assertion from the shared Southstabr Core API, then sends Finance data operations to the dedicated Finance ingress. That ingress forwards requests to Obsidian using a private signed Service Binding. Obsidian validates the assertion, current account/session and Finance entitlement before executing operations against D1 #1.
+
+The Engine repository must never verify Southstabr passwords, create or revoke Southstabr sessions, read identity tables, decide plan/family entitlements, process Stripe events, or receive D1 bindings. Never store credentials, session tokens, recovery codes, MFA material or financial records in ordinary cookies. Run the authority-boundary contract test with `npm test`.
