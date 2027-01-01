@@ -20,7 +20,7 @@ test("Finance locks its workspace when the D1 ingress reports capacity or provid
 test("Finance does not open D1 until central membership is confirmed and resumes after recovery", () => {
   assert.match(bootstrap, /while \(membership === false && window\.SouthstabrAvailabilityGate\?\.isActive\?\.\(\)\)/);
   assert.match(bootstrap, /southstabr:availability-restored/);
-  assert.match(bootstrap, /if \(membership === false\)/);
+  assert.match(bootstrap, /if \(membership !== true && membership\?\.authorized !== true\) return false;/);
 });
 
 test("Finance restarts an incomplete startup only after the shared gate reports recovery", () => {
