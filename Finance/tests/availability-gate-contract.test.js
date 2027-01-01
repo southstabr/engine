@@ -13,7 +13,7 @@ test("Finance uses the shared platform outage screen for central authentication 
 });
 
 test("Finance locks its workspace when the D1 ingress reports capacity or provider unavailability", () => {
-  assert.match(sync, /response\.status===503\|\|response\.status===429/);
+  assert.match(sync, /response\.status===503\|\|data\.availability\?\.status==="unavailable"/);
   assert.match(sync, /SouthstabrAvailabilityGate\?\.show/);
 });
 
