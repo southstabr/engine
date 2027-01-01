@@ -13,11 +13,11 @@ test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 stora
   assert.match(page, /Finance · Personal finance/);
   assert.match(page, /bank-shell\.css/);
   assert.match(page, /requireHubMembership/);
-  assert.match(page, /membership===true\|\|membership\?\.authorized===true/);
-  assert.equal(page.includes("membershipAllowed!==true)return"), false);
+  assert.match(page, /membership !== true && membership\?\.authorized !== true/);
+  assert.match(page, /if \(membership !== true && membership\?\.authorized !== true\) return false;/);
   assert.match(page, /src\/hub-access\.js/);
   assert.match(page, /initializeFinanceD1Sync/);
-  assert.match(page, /initializeFinanceD1Sync\(membership===true\?null:membership\)/);
+  assert.match(page, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
   assert.ok(page.indexOf("initializeFinanceD1Sync(") < page.indexOf('import("./src/finance/app.js")'), "Finance starts only after D1 storage is ready");
   assert.match(page, /src\/finance\/app\.js/);
   assert.doesNotMatch(page, /supabase|firebase/i);
