@@ -1,7 +1,20 @@
 import { test, expect } from "@playwright/test";
 
+async function assertAvailabilityGateHidden(page) {
+  const gate = page.locator("#southstabr-availability-gate");
+  await expect(gate).toHaveCount(1);
+  await expect(gate).toBeHidden();
+  const state = await gate.evaluate(element => ({
+    hidden: element.hidden,
+    display: getComputedStyle(element).display,
+    pointerEvents: getComputedStyle(element).pointerEvents
+  }));
+  expect(state).toEqual({ hidden: true, display: "none", pointerEvents: "none" });
+}
+
 test("the workspace reflows without global horizontal overflow across viewport classes", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
 
   const widths = [320, 360, 390, 430, 560, 640, 768, 850, 1024, 1365, 1920, 2560];
@@ -42,6 +55,7 @@ test("the workspace reflows without global horizontal overflow across viewport c
 
 test("browser zoom-equivalent viewport widths remain usable from 80 to 200 percent", async ({ page }) => {
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
 
   const zoomLevels = [80, 90, 100, 110, 125, 150, 175, 200];
@@ -69,6 +83,7 @@ test("browser zoom-equivalent viewport widths remain usable from 80 to 200 perce
 test("text size can be enlarged to 200 percent and the choice persists", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await assertAvailabilityGateHidden(page);
   await expect(page.getByRole("heading", { name: /Your financial position\./ })).toBeVisible();
   await expect(page.locator("#text-size-up")).toBeVisible();
 
