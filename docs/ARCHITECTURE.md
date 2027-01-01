@@ -28,7 +28,7 @@ Existe um segundo conjunto de módulos em `Finance/src/app.js`, `Finance/src/app
 
 Esse conjunto também utiliza outro contrato de persistência, baseado em `financial-power.v1`, perfis financeiros separados e `schemaVersion` 4. O importador em `Finance/src/domain/migration/legacy-import.js` trata formatos antigos de Porquinho, mas não é, por si só, uma conversão comprovada do índice e dos perfis ativos `finance.profile-index.v2` e `finance.profile-data.v2.*`.
 
-A aplicação publicada em `Finance/index.html` usa `Finance/src/cloud/finance-d1-sync.js` antes de carregar `Finance/src/finance/app.js`. O runtime activo utiliza armazenamento em memória durante a sessão e sincronização autenticada com Cloudflare D1; o Neon permanece responsável por identidade, sessão e autorização. O antigo sincronizador baseado em documentos Neon não faz parte do fluxo publicado e foi removido.
+A aplicação publicada em `Finance/index.html` usa `Finance/src/cloud/finance-d1-sync.js` antes de carregar `Finance/src/finance/app.js`. O runtime activo utiliza armazenamento em memória durante a sessão e sincronização autenticada com Cloudflare D1. Identidade, autenticação, sessões e autorização são responsabilidade exclusiva do Obsidian; o Engine não mantém provedor paralelo nem fallback de identidade.
 
 **Estado arquitectural:** o Finance publicado usa o caminho D1. Dados financeiros legados encontrados apenas no navegador são detectados e preservados para importação explícita; não são apagados nem tratados como sincronizados até a gravação remota ser confirmada.
 
@@ -40,7 +40,7 @@ Os importadores de formatos históricos são fronteiras explícitas de migraçã
 
 ## Dados remotos e HUB
 
-O Neon mantém a identidade, autenticação, sessões, memberships, assinaturas e pagamentos, distribuídos entre DIRECTORY e ACCOUNTS A/B/C. Os registos financeiros e backups cifrados do Finance ficam no D1 `southstabr_finance_clean`, acessado exclusivamente pelo Obsidian através do Finance ingress. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais; sua verificação de membership usa o Core ingress → Obsidian → Core provider. Não existe um projeto Neon USER DATA/Content na arquitetura actual.
+O Obsidian é a autoridade exclusiva de identidade, autenticação, sessões, memberships, assinaturas e pagamentos, com persistência de contas no Cloudflare D1 #7. Os registos financeiros e backups cifrados do Finance ficam no D1 `southstabr_finance_clean`, acessado exclusivamente pelo Obsidian através do Finance ingress. O Personal Dictionary permanece exclusivamente local no navegador, com importação e exportação manuais; sua verificação de membership usa o Core ingress → Obsidian → Core provider. Não há dependência de Neon nem projeto externo de identidade na arquitetura actual.
 
 Na inspeção atual, as tabelas de conteúdo estavam vazias. Nenhuma migração remota de conteúdo foi executada durante esta auditoria.
 
