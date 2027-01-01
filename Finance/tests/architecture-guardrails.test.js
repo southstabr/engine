@@ -114,7 +114,7 @@ test("Finance locks its workspace when renewed ingress authorization is rejected
   const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
   assert.match(source, /if\(response\.status===401\)\{[\s\S]*?await getHubToken\(true\)[\s\S]*?response=await fetch/);
   assert.match(source, /if\(response\.status===401\|\|response\.status===403\)\{\s*lockFinanceForAccountChange\(/);
-  assert.match(source, /Finance access was rejected after token renewal/);
+  assert.match(source, /Finance access was rejected by the current SOUTHSTAR HUB session/);
 });
 
 test("Finance obtains one bounded HUB token for the initial access and D1 session", async () => {
