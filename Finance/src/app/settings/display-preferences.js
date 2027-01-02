@@ -88,18 +88,14 @@ export function setDisplayPreference(key, value, options = {}) {
     throw new TypeError("Unsupported display preference: " + key);
   }
   const target = getStorage(options.storage);
-  try {
-    if(key==="theme"){
-      const bridge=globalThis.window?.SouthstarPreferences;
-      const saved=bridge?.write?.({theme:value})??false;
-      if(!saved)throw new Error("The shared appearance preference could not be saved.");
-      bridge?.notify?.();
-      target?.removeItem?.(STORAGE_KEYS.theme);
-    }else{
-      target?.setItem?.(STORAGE_KEYS[key], value);
-    }
-  } catch {
-    // The preference remains active for this page view even when storage is unavailable.
+  if(key==="theme"){
+    const bridge=globalThis.window?.SouthstarPreferences;
+    const saved=bridge?.write?.({theme:value})??false;
+    if(!saved)throw new Error("The shared appearance preference could not be saved.");
+    bridge?.notify?.();
+    try{target?.removeItem?.(STORAGE_KEYS.theme);}catch{}
+  }else{
+    try{target?.setItem?.(STORAGE_KEYS[key], value);}catch{}
   }
   const preferences = { ...readDisplayPreferences(target), [key]: value };
   applyDisplayPreferences(options.root ?? document, preferences);
@@ -108,7 +104,6 @@ export function setDisplayPreference(key, value, options = {}) {
 
 export const DISPLAY_PREFERENCE_OPTIONS = Object.freeze({
   theme: Object.freeze([
-    Object.freeze({ value: "system", label: "Use device setting", description: "Follow the appearance selected on this device." }),
     Object.freeze({ value: "dark", label: "Dark", description: "A restrained, low-light workspace." }),
     Object.freeze({ value: "light", label: "Light", description: "A bright, high-contrast workspace." })
   ]),
