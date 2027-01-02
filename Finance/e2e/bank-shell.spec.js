@@ -340,3 +340,18 @@ test("all application consumers share one Core API and availability controller i
   expect(runtime.core[0]).toContain("southstabr-core-api-v10");
   expect(runtime.gate[0]).toContain("availability-gate-r13");
 });
+
+test("repeated outage signals do not restart the seven-second confirmation window", async ({ page }) => {
+  await page.goto("/");
+  const gate = page.locator("#southstabr-availability-gate");
+  await page.evaluate(() => {
+    window.__availabilityCandidateStartedAt = performance.now();
+    window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" });
+  });
+  await page.waitForTimeout(4000);
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable_again" }));
+  await expect(gate).toBeHidden();
+  await expect(gate).toBeVisible({ timeout: 5000 });
+  const elapsed = await page.evaluate(() => performance.now() - window.__availabilityCandidateStartedAt);
+  expect(elapsed).toBeGreaterThanOrEqual(7000);
+});
