@@ -7,7 +7,7 @@ const migration=await readFile(new URL("../cloudflare/migrations/0001_initial_fi
 const concurrencyMigration=await readFile(new URL("../cloudflare/migrations/0004_write_concurrency.sql",import.meta.url),"utf8");
 
 test("Finance profile writes carry a deterministic idempotency key and expected revision through Obsidian",()=>{
-  assert.match(client,/const FINANCE_API_URL = "https:\/\/southstabr-obsidian\.southstabr-api\.workers\.dev"/);
+  assert.match(client,/const FINANCE_API_URL = "https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev"/);
   assert.match(client,/async function checksum\(value\)/);
   assert.match(client,/const operationId=await checksum\(\{userId:signedInUserId,currency,revision,snapshot\}\)/);
   assert.match(client,/expectedRevision:revision,operationId/);
