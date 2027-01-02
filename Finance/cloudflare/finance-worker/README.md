@@ -4,7 +4,7 @@ The former standalone Finance entry is being consolidated into Obsidian. Do not 
 
 ## Production request path
 
-`Finance browser client → southstabr-obsidian → private Service Binding → southstabr-obsidian → Finance provider → southstabr_finance_clean (D1)`
+`Finance browser client → Obsidian public entry → Finance module → central authorization and persistence → southstabr_finance_clean (D1)`
 
 The Finance client uses only:
 
@@ -20,8 +20,8 @@ The D1 bindings, Finance encryption key, Core session assertion key, service HMA
 
 Finance personal data is stored in the Cloudflare D1 database `southstabr_finance_clean`. Migration source remains under `Finance/cloudflare/migrations/` and is mirrored in the Obsidian deployment repository. The Personal Dictionary is separate and continues to store its content locally in the browser.
 
-The previous D1 database `southstabr_finance` and its direct Worker were removed. The new database was initialized from the current migrations; its production tables were checked and contain no old customer records.
+The previous D1 database `southstabr_finance` and its direct database Worker were removed. A temporary compatibility Worker remains deployed during the unified-entry migration and must be retired only after the new route passes production smoke tests.
 
 ## Operational rule
 
-Only Obsidian may own database bindings and credentials. Engine changes to Finance persistence must target the Finance ingress contract, never a D1 binding, raw SQL client or separate Worker.
+Only Obsidian may own database bindings and credentials. Engine changes to Finance persistence must target the Obsidian Finance module contract, never a D1 binding, raw SQL client or separate Worker.
