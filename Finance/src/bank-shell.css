@@ -775,10 +775,18 @@ a { color: inherit; text-decoration: none; }
   .primary-nav { gap: 4px; padding-block: 5px; }
 }
 @media (max-width: 420px) {
+  .app-header { min-width: 0; max-width: 100%; }
+  .app-header > * { min-width: 0; }
   .header-profile { max-width: 100%; }
-  .readability-controls { width: 100%; justify-content: flex-start; }
-  .header-actions { width: 100%; margin-left: 0; }
-  .header-actions button { flex: 1; }
+  .readability-controls { width: 100%; min-width: 0; justify-content: flex-start; }
+  .header-actions {
+    width: 100%; min-width: 0; max-width: 100%; margin-left: 0;
+    flex-wrap: wrap;
+  }
+  .header-actions button {
+    flex: 1 1 0; min-width: 0; max-width: 100%;
+    white-space: normal; overflow-wrap: anywhere;
+  }
 }
 
 /* Small-screen profile/status labels must wrap rather than widen the page. */

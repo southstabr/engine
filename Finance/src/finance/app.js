@@ -673,3 +673,4 @@ if(!bootError){
   render();
   if(route==="currency-intelligence")void ensureFxData(false);
 }
+window.__FINANCE_APP_READY__=true;

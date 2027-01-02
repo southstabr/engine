@@ -99,7 +99,7 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
   expect(timing.elapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
 });
 
-test("an availability warning also waits 1.5 seconds after the star exits", async ({ page }) => {
+test("an availability warning respects the 1.5-second post-star cooldown", async ({ page }) => {
   const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.unroute(healthUrl);
   await page.route(healthUrl, route => route.fulfill({
@@ -120,7 +120,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
     }, true);
     const observer = new MutationObserver(() => {
       const gate = document.querySelector("#southstabr-availability-gate");
-      if (gate?.dataset.pendingConfirm === "true" && window.__southstabrGatePendingAt === null) {
+      if (gate?.dataset.pendingReveal === "true" && window.__southstabrGatePendingAt === null) {
         window.__southstabrGatePendingAt = performance.now();
       }
       if (gate && !gate.hidden && window.__southstabrGateShownAt === null) {
@@ -131,7 +131,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["hidden", "data-pending-confirm"]
+      attributeFilter: ["hidden", "data-pending-reveal"]
     });
   });
 
@@ -147,7 +147,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
   expect(timing.starExitAt, JSON.stringify(timing)).not.toBeNull();
   expect(timing.gatePendingAt, JSON.stringify(timing)).not.toBeNull();
   expect(timing.elapsedAfterStar, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
-  expect(timing.confirmationElapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(7000);
+  expect(timing.confirmationElapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
   await expect(page.locator("#southstabr-availability-gate")).toBeVisible();
 });
 
@@ -358,54 +358,62 @@ test("all application consumers share one Core API and availability controller i
   });
   expect(runtime.core).toHaveLength(1);
   expect(runtime.gate).toHaveLength(1);
-  expect(runtime.core[0]).toContain("southstabr-core-api-v11");
-  expect(runtime.gate[0]).toContain("availability-gate-r14");
+  expect(runtime.core[0]).toContain("southstabr-core-api-v19");
+  expect(runtime.gate[0]).toContain("availability-gate-r22");
 });
 
-test("repeated outage signals do not restart the seven-second confirmation window", async ({ page }) => {
+test("repeated identical outage signals do not restart the seven-second recovery confirmation", async ({ page }) => {
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
+  await page.route(healthUrl, route => route.fulfill({
+    status: 200,
+    contentType: "application/json; charset=utf-8",
+    body: JSON.stringify({ ok: true, coreReady: true })
+  }));
   await page.goto("/");
   const gate = page.locator("#southstabr-availability-gate");
-  await page.evaluate(() => {
-    window.__availabilityCandidateStartedAt = performance.now();
-    window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" });
-  });
-  await page.waitForTimeout(4000);
-  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable_again" }));
-  await expect(gate).toBeHidden();
-  await expect(gate).toBeVisible({ timeout: 5000 });
-  const elapsed = await page.evaluate(() => performance.now() - window.__availabilityCandidateStartedAt);
-  expect(elapsed).toBeGreaterThanOrEqual(7000);
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" }));
+  await expect(gate).toBeVisible();
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" }));
+  await expect(gate).toBeVisible();
+  await expect(gate).toBeHidden({ timeout: 6000 });
 });
 
-test("fresh outage evidence cancels a pending recovery confirmation", async ({ page }) => {
+test("fresh outage evidence cancels a pending recovery confirmation without hiding the gate", async ({ page }) => {
   const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.unroute(healthUrl);
   let healthy = false;
-  await page.route(healthUrl, route => route.fulfill({
-    status: healthy ? 200 : 503,
-    contentType: "application/json; charset=utf-8",
-    body: JSON.stringify(healthy
-      ? { ok: true, coreReady: true }
-      : { ok: false, coreReady: false, error: "test_unavailable" })
-  }));
+  let healthyResponses = 0;
+  await page.route(healthUrl, route => {
+    if (healthy) healthyResponses += 1;
+    return route.fulfill({
+      status: healthy ? 200 : 503,
+      contentType: "application/json; charset=utf-8",
+      body: JSON.stringify(healthy
+        ? { ok: true, coreReady: true }
+        : { ok: false, coreReady: false, error: "test_unavailable" })
+    });
+  });
 
   await page.goto("/");
   const gate = page.locator("#southstabr-availability-gate");
   await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" }));
-  await page.waitForTimeout(2000);
+  await expect(gate).toBeVisible();
+  await page.waitForFunction(() => document.querySelector("#southstabr-availability-gate")?.dataset.checking === "false");
   healthy = true;
   await page.evaluate(() => window.SouthstabrAvailabilityGate?.clear());
+  await expect.poll(() => healthyResponses).toBeGreaterThan(0);
   await page.waitForTimeout(1000);
   healthy = false;
   await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable_again" }));
-  await expect(gate).toBeHidden();
-  await expect(gate).toBeVisible({ timeout: 6000 });
-  await page.waitForTimeout(2500);
+  await expect(gate).toBeVisible();
+  await page.waitForTimeout(8000);
   await expect(gate).toBeVisible();
 });
 
 test("Finance exposes D1 capacity state and a verified save-and-exit control", async ({ page }) => {
   await page.goto("/");
+  await page.waitForFunction(() => window.__FINANCE_APP_READY__ === true);
   const banner = page.locator("#finance-capacity-banner");
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("Local development");
@@ -415,6 +423,8 @@ test("Finance exposes D1 capacity state and a verified save-and-exit control", a
 
 test("Finance distinguishes preventive admission pressure from database unavailability", async ({ page }) => {
   await page.goto("/");
+  await page.waitForFunction(() => window.__FINANCE_APP_READY__ === true &&
+    window.__FINANCE_STORAGE_STATE__?.mode === "local-development");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("finance:sync-state", {
     detail: {
       capacity: {
