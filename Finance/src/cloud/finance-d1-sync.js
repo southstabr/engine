@@ -26,6 +26,17 @@ const LOCAL_ALTERNATE_FORMAT_KEYS = Object.freeze([
 const MEMORY_INDEX_KEY = PROFILE_INDEX_KEY;
 let storage = null;
 let remoteRevision = new Map();
+let persistedDigest = new Map();
+let pendingModifiedFields = 0;
+let pendingProfileIds = new Set();
+let pendingAllProfiles = false;
+let pendingForceSync = false;
+let capacityRefreshTimer = null;
+let capacityState = {
+  state: "unknown", loadScore: null,
+  newSessionsAllowed: true, readsAllowed: true, writesAllowed: true,
+  reason: "RESOURCE_STATE_NOT_YET_SAMPLED", sampledAt: null
+};
 let syncState = "connecting";
 let syncError = "";
 let syncTimer = null;
@@ -68,6 +79,11 @@ function publishState(extra = {}) {
     savedAt: lastSyncAt,
     error: syncError || null,
     userId: signedInUserId,
+    capacity: capacityState,
+    pendingModifiedFields,
+    autosaveThreshold: getAutosaveThreshold(),
+    newSessionsPaused: capacityState.newSessionsAllowed === false,
+    writesPaused: capacityState.writesAllowed === false,
     ...extra
   };
   window.dispatchEvent(new CustomEvent("finance:sync-state", { detail: window.__FINANCE_STORAGE_STATE__ }));
