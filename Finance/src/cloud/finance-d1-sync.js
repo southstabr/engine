@@ -34,7 +34,7 @@ let pendingForceSync = false;
 let capacityRefreshTimer = null;
 let capacityState = {
   state: "unknown", loadScore: null,
-  newSessionsAllowed: false, readsAllowed: true, writesAllowed: true,
+  newSessionsAllowed: null, readsAllowed: null, writesAllowed: null,
   reason: "RESOURCE_STATE_NOT_YET_SAMPLED", sampledAt: null
 };
 let syncState = "connecting";
@@ -453,13 +453,18 @@ async function importLegacyLocalData(local) {
 export function autosaveThresholdForCapacity(capacity) {
   const state=String(capacity?.state||"").toLowerCase();
   return ["pressure","critical","recovering"].includes(state) ||
-    capacity?.newSessionsAllowed===false || Number(capacity?.loadScore)>=90 ? 15 : 5;
+    Number(capacity?.loadScore)>=90 ? 15 : 5;
+}
+export function financeIdleFlushMsForCapacity(capacity) {
+  const state=String(capacity?.state||"").toLowerCase();
+  return ["pressure","critical","recovering"].includes(state) ||
+    Number(capacity?.loadScore)>=90 ? 60000 : 30000;
 }
 function getAutosaveThreshold() {
   return autosaveThresholdForCapacity(capacityState);
 }
 function getIdleFlushMs() {
-  return isFinancePressureState()?60000:30000;
+  return financeIdleFlushMsForCapacity(capacityState);
 }
 async function refreshCapacityState() {
   if(!signedInUserId||syncState==="locked"||!storage)return capacityState;
