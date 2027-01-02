@@ -1,10 +1,10 @@
 # Finance storage boundary
 
-The legacy direct-D1 Worker `finance-api` has been retired and deleted from Cloudflare. Do not recreate or deploy it.
+The former standalone Finance entry is being consolidated into Obsidian. Do not recreate a separate Finance Worker.
 
 ## Production request path
 
-`Finance browser client → southstabr-finance-ingress → private Service Binding → southstabr-obsidian → Finance provider → southstabr_finance_clean (D1)`
+`Finance browser client → southstabr-obsidian → private Service Binding → southstabr-obsidian → Finance provider → southstabr_finance_clean (D1)`
 
 The Finance client uses only:
 
