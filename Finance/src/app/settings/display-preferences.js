@@ -13,7 +13,7 @@ const DEFAULTS = Object.freeze({
 });
 
 const ALLOWED = Object.freeze({
-  theme: ["system", "dark", "light"],
+  theme: ["dark", "light"],
   textSize: ["normal", "large", "xlarge"],
   density: ["comfortable", "compact"],
   motion: ["system", "reduced"]
@@ -64,9 +64,7 @@ export function readDisplayPreferences(storage) {
     key,
     safeRead(target, key, STORAGE_KEYS[key], fallback)
   ]));
-  // The shared SOUTHSTABR cookie is authoritative for light/dark. A local
-  // "system" selection remains an explicit opt-out until another site writes
-  // a newer shared theme preference.
+  // The shared SOUTHSTABR cookie is the only authority for light/dark.
   const globalTheme=sharedTheme();
   if(globalTheme)values.theme=globalTheme;
   return Object.freeze(values);
@@ -93,16 +91,10 @@ export function setDisplayPreference(key, value, options = {}) {
   try {
     if(key==="theme"){
       const bridge=globalThis.window?.SouthstarPreferences;
-      const saved=bridge?.write?.(value==="system"
-        ? {clearTheme:true,themeSource:"default"}
-        : {theme:value,themeSource:"manual"})??false;
-      if(saved){
-        bridge?.notify?.();
-        if(value==="system")target?.setItem?.(STORAGE_KEYS.theme,"system");
-        else target?.removeItem?.(STORAGE_KEYS.theme);
-      }else{
-        target?.setItem?.(STORAGE_KEYS[key],value);
-      }
+      const saved=bridge?.write?.({theme:value})??false;
+      if(!saved)throw new Error("The shared appearance preference could not be saved.");
+      bridge?.notify?.();
+      target?.removeItem?.(STORAGE_KEYS.theme);
     }else{
       target?.setItem?.(STORAGE_KEYS[key], value);
     }
