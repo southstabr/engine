@@ -798,3 +798,25 @@ a { color: inherit; text-decoration: none; }
     border-radius: 12px;
   }
 }
+
+/* Live Finance D1 capacity is informational; admission decisions remain server-owned. */
+.finance-capacity-banner {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  min-height:42px; padding:7px clamp(16px,5vw,76px);
+  border-bottom:1px solid var(--line); background:#fbfcfb; color:#516458;
+}
+.finance-capacity-banner > div { display:grid; gap:2px; min-width:0; }
+.finance-capacity-banner strong { font-size:10px; font-weight:800; letter-spacing:.02em; }
+.finance-capacity-banner small { color:#849188; font-size:9px; }
+.finance-capacity-banner progress { width:min(190px,25vw); height:6px; accent-color:#3b8060; }
+.finance-capacity-banner[data-state="pressure"],
+.finance-capacity-banner[data-state="recovering"] { background:#fffaf0; border-color:#f0e2c5; }
+.finance-capacity-banner[data-state="critical"] { background:#fff5f3; border-color:#f0d4cf; }
+.finance-capacity-banner[data-state="unknown"] progress { visibility:hidden; }
+.header-actions button[data-action="save-exit"] { background:#203b30; border-color:#203b30; color:#fff; }
+.header-actions button[data-action="save-exit"]:disabled { opacity:.65; cursor:wait; }
+@media (max-width:600px) {
+  .finance-capacity-banner { align-items:flex-start; flex-direction:column; gap:5px; padding:8px 15px; }
+  .finance-capacity-banner progress { width:100%; }
+  .header-actions button[data-action="save-exit"] { flex:1.2; }
+}
