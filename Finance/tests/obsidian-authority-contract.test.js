@@ -8,7 +8,7 @@ test("Finance obtains its identity and entitlement decision from Obsidian Core",
   const source = await read("../src/hub-access.js");
   assert.match(source, /window\.SouthstabrCoreAPI\?\.request/);
   assert.match(source, /request\(["']\/finance\/token["']/);
-  assert.doesNotMatch(source, /password|scrypt|DATABASE_URL|@neondatabase/i);
+  assert.doesNotMatch(source, /password|scrypt|DATABASE_URL|(?:postgres(?:ql)?|mysql|mariadb|mongodb):\/\/|@[^\/\s]*(?:database|postgres|mysql|mongo)/i);
 });
 
 test("Finance data requests use only the dedicated Finance ingress", async () => {
@@ -16,5 +16,5 @@ test("Finance data requests use only the dedicated Finance ingress", async () =>
   assert.match(source, /FINANCE_API_URL\s*=\s*["']https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev["']/);
   assert.match(source, /Authorization/);
   assert.match(source, /getHubToken/);
-  assert.doesNotMatch(source, /@neondatabase|DATABASE_URL|postgres(?:ql)?:\/\//i);
+  assert.doesNotMatch(source, /DATABASE_URL|(?:postgres(?:ql)?|mysql|mariadb|mongodb):\/\/|@[^\/\s]*(?:database|postgres|mysql|mongo)/i);
 });
