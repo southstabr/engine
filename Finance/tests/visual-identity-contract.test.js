@@ -6,20 +6,22 @@ import { MODULES, GROUPS } from "../src/finance/catalog.js";
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const shell = await readFile(new URL("../src/bank-shell.css", import.meta.url), "utf8");
 const app = await readFile(new URL("../src/finance/app.js", import.meta.url), "utf8");
+const bootstrap = await readFile(new URL("../src/finance/bootstrap.js", import.meta.url), "utf8");
 const views = await readFile(new URL("../src/finance/views.js", import.meta.url), "utf8");
 
 test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 storage are confirmed", () => {
   assert.match(page, /<html lang="en-CA">/);
   assert.match(page, /Finance · Personal finance/);
   assert.match(page, /bank-shell\.css/);
-  assert.match(page, /requireHubMembership/);
-  assert.match(page, /membership !== true && membership\?\.authorized !== true/);
-  assert.match(page, /if \(membership !== true && membership\?\.authorized !== true\) return false;/);
-  assert.match(page, /src\/hub-access\.js/);
-  assert.match(page, /initializeFinanceD1Sync/);
-  assert.match(page, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
-  assert.ok(page.indexOf("initializeFinanceD1Sync(") < page.indexOf('import("./src/finance/app.js")'), "Finance starts only after D1 storage is ready");
-  assert.match(page, /src\/finance\/app\.js/);
+  assert.match(page, /startFinanceWorkspace/);
+  assert.match(bootstrap, /requireHubMembership/);
+  assert.match(bootstrap, /membership !== true && membership\?\.authorized !== true/);
+  assert.match(bootstrap, /if \(membership !== true && membership\?\.authorized !== true\) return false;/);
+  assert.match(bootstrap, /hub-access\.js/);
+  assert.match(bootstrap, /initializeFinanceD1Sync/);
+  assert.match(bootstrap, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
+  assert.ok(bootstrap.indexOf("initializeFinanceD1Sync(") < bootstrap.indexOf('await import("./app.js")'), "Finance starts only after D1 storage is ready");
+  assert.match(bootstrap, /finance\/app\.js/);
   assert.doesNotMatch(page, /supabase|firebase/i);
 });
 
