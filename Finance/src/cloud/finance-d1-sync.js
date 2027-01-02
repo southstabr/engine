@@ -572,6 +572,20 @@ function scheduleSync(event) {
 function forceSync() {
   scheduleSync({detail:{modifiedFields:0,allProfiles:true,force:true}});
 }
+export async function flushFinanceD1Sync() {
+  pendingForceSync=true;
+  pendingAllProfiles=true;
+  if(syncTimer)clearTimeout(syncTimer);
+  syncTimer=null;
+  void syncNow();
+  const deadline=Date.now()+30000;
+  while(Date.now()<deadline){
+    if(syncState==="saved"&&pendingModifiedFields===0&&!syncRunning)return {ok:true,state:syncState,error:null};
+    if(syncState==="conflict"||syncState==="locked")break;
+    await new Promise(resolve=>window.setTimeout(resolve,100));
+  }
+  return {ok:false,state:syncState,error:syncError||"Finance could not confirm that all changes reached D1."};
+}
 export async function initializeFinanceD1Sync(bootstrapToken=null) {
   const host=globalThis.location?.hostname||"";
   if(host==="localhost"||host==="127.0.0.1"){
