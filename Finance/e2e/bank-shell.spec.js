@@ -337,8 +337,8 @@ test("all application consumers share one Core API and availability controller i
   });
   expect(runtime.core).toHaveLength(1);
   expect(runtime.gate).toHaveLength(1);
-  expect(runtime.core[0]).toContain("southstabr-core-api-v10");
-  expect(runtime.gate[0]).toContain("availability-gate-r13");
+  expect(runtime.core[0]).toContain("southstabr-core-api-v11");
+  expect(runtime.gate[0]).toContain("availability-gate-r14");
 });
 
 test("repeated outage signals do not restart the seven-second confirmation window", async ({ page }) => {
@@ -354,4 +354,31 @@ test("repeated outage signals do not restart the seven-second confirmation windo
   await expect(gate).toBeVisible({ timeout: 5000 });
   const elapsed = await page.evaluate(() => performance.now() - window.__availabilityCandidateStartedAt);
   expect(elapsed).toBeGreaterThanOrEqual(7000);
+});
+
+test("fresh outage evidence cancels a pending recovery confirmation", async ({ page }) => {
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
+  await page.unroute(healthUrl);
+  let healthy = false;
+  await page.route(healthUrl, route => route.fulfill({
+    status: healthy ? 200 : 503,
+    contentType: "application/json; charset=utf-8",
+    body: JSON.stringify(healthy
+      ? { ok: true, coreReady: true }
+      : { ok: false, coreReady: false, error: "test_unavailable" })
+  }));
+
+  await page.goto("/");
+  const gate = page.locator("#southstabr-availability-gate");
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" }));
+  await page.waitForTimeout(2000);
+  healthy = true;
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.clear());
+  await page.waitForTimeout(1000);
+  healthy = false;
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable_again" }));
+  await expect(gate).toBeHidden();
+  await expect(gate).toBeVisible({ timeout: 6000 });
+  await page.waitForTimeout(2500);
+  await expect(gate).toBeVisible();
 });
