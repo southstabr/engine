@@ -373,6 +373,10 @@ async function persistProfile(profile,profileIndex,sourceStore) {
   const snapshot=snapshotForProfile(profile,profileIndex,sourceStore);
   const currency=profile.currency;
   const revision=remoteRevision.get(currency)??0;
+  const snapshotDigest=await checksum(snapshot);
+  if(remoteRevision.has(currency)&&persistedDigest.get(currency)===snapshotDigest){
+    return {ok:true,revision,unchanged:true,writeMode:"none"};
+  }
   const operationId=await checksum({userId:signedInUserId,currency,revision,snapshot});
   const written=await financeRequest("/v1/finance/profile?currency="+encodeURIComponent(currency),{
     method:"PUT",
@@ -389,6 +393,7 @@ async function persistProfile(profile,profileIndex,sourceStore) {
     schemaVersion:verified.schemaVersion
   });
   if(expected!==actual)throw new Error("Finance verification checksum did not match. The previous copy was preserved.");
+  persistedDigest.set(currency,expected);
   remoteRevision.set(currency,verified.revision);
   if(!revision){
     const backupOperationId=await checksum({userId:signedInUserId,currency,revision:written.revision,kind:"initial-backup"});
@@ -398,6 +403,13 @@ async function persistProfile(profile,profileIndex,sourceStore) {
     });
   }
   return written;
+}
+async function seedPersistedDigests(profileIndex,sourceStore) {
+  if(!profileIndex||!sourceStore)return;
+  for(const profile of profileIndex.profiles||[]){
+    const snapshot=snapshotForProfile(profile,profileIndex,sourceStore);
+    persistedDigest.set(profile.currency,await checksum(snapshot));
+  }
 }
 async function readAllRemote() {
   const rows=[];
