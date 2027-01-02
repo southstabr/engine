@@ -573,6 +573,7 @@ function forceSync() {
   scheduleSync({detail:{modifiedFields:0,allProfiles:true,force:true}});
 }
 export async function flushFinanceD1Sync() {
+  if(syncState==="local-development")return {ok:true,state:syncState,error:null};
   pendingForceSync=true;
   pendingAllProfiles=true;
   if(syncTimer)clearTimeout(syncTimer);
