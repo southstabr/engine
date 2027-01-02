@@ -34,7 +34,7 @@ let pendingForceSync = false;
 let capacityRefreshTimer = null;
 let capacityState = {
   state: "unknown", loadScore: null,
-  newSessionsAllowed: true, readsAllowed: true, writesAllowed: true,
+  newSessionsAllowed: false, readsAllowed: true, writesAllowed: true,
   reason: "RESOURCE_STATE_NOT_YET_SAMPLED", sampledAt: null
 };
 let syncState = "connecting";
