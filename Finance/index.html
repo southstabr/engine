@@ -93,7 +93,7 @@
       await window.SouthstarLanguage?.ready;
       await startFinance();
       // The access decision and initial workspace render are complete.
-      window.__southstabrReleasePreloader?.();
+      await window.__southstabrReleasePreloader?.();
     } catch (error) {
       if (window.SouthstabrAvailabilityGate?.isActive?.()) {
         await waitForAvailabilityRecovery();
@@ -104,7 +104,7 @@
           '<h1>Finance could not start securely.</h1><p>Your financial data has not been deleted. Check your connection or contact support before using this workspace.</p></main>';
         console.error("Finance startup failed.", error);
       }
-      window.__southstabrReleasePreloader?.();
+      await window.__southstabrReleasePreloader?.();
     }
   </script>
 </body>
