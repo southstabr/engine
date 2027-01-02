@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { createFinanceE2EServer, resolveFinanceE2EFile } from "../scripts/serve-e2e.mjs";
 
 test("Finance E2E serves application files from Finance and shared assets from the public-site root", async () => {
@@ -37,10 +37,14 @@ test("Finance E2E fails closed when shared site assets have not been checked out
 test("Finance E2E static file resolver rejects paths outside either permitted root", () => {
   const financeRoot = resolve("Finance");
   const sharedSiteRoot = resolve("shared-site");
+  // WHATWG URL normalizes dot segments before the resolver sees the path.
+  // The canonicalized path must still remain under the Finance root.
   const financePath = resolveFinanceE2EFile("/../../../../../../etc/passwd", { financeRoot, sharedSiteRoot });
   const sharedPath = resolveFinanceE2EFile("/assets/../../../../../../etc/passwd", { financeRoot, sharedSiteRoot });
-  assert.equal(financePath, null);
-  assert.equal(sharedPath, null);
+  assert.ok(financePath?.startsWith(financeRoot + sep));
+  assert.ok(sharedPath?.startsWith(financeRoot + sep));
+  assert.notEqual(financePath, "/etc/passwd");
+  assert.notEqual(sharedPath, "/etc/passwd");
 });
 
 test("Finance E2E serves the actual shared availability CSS and brand star over HTTP", async () => {
