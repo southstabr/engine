@@ -15,12 +15,22 @@
   let saved = null;
   let source = null;
   try {
-    const shared = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("southstar.preferences.v1="));
-    if (shared) {
-      const preferences = JSON.parse(decodeURIComponent(shared.slice("southstar.preferences.v1=".length)));
-      if (preferences?.v === 1 && (preferences.theme === "light" || preferences.theme === "dark")) {
+    const current = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("__Host-southstar.preferences.v2="));
+    if (current) {
+      const preferences = JSON.parse(decodeURIComponent(current.slice("__Host-southstar.preferences.v2=".length)));
+      if (preferences?.v === 2 && (preferences.theme === "light" || preferences.theme === "dark")) {
         saved = preferences.theme;
-        source = preferences.themeSource || null;
+        source = "shared-v2";
+      }
+    }
+    if (!saved) {
+      const legacy = document.cookie.split(";").map(value => value.trim()).find(value => value.startsWith("southstar.preferences.v1="));
+      if (legacy) {
+        const preferences = JSON.parse(decodeURIComponent(legacy.slice("southstar.preferences.v1=".length)));
+        if (preferences?.v === 1 && (preferences.theme === "light" || preferences.theme === "dark")) {
+          saved = preferences.theme;
+          source = preferences.themeSource || null;
+        }
       }
     }
     if (!saved) {
@@ -30,7 +40,7 @@
       else if (value === "system") saved = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
     }
   } catch {}
-  const trusted = Boolean(saved) && (source === "manual" || source === "account" || (source === null && saved === "dark"));
+  const trusted = Boolean(saved) && (source === "shared-v2" || source === "manual" || source === "account" || (source === null && saved === "dark"));
   const theme = trusted ? saved : "light";
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
@@ -54,7 +64,7 @@
   <title>Finance · Personal finance</title>
   <link rel="stylesheet" href="./src/bank-shell.css?v=finance-banking-shell-20261226">
   <link rel="stylesheet" href="https://southstabr.github.io/assets/css/global-compatibility.css?v=southstar-orientation-gate-v17">
-  <script type="module" src="https://southstabr.github.io/assets/js/global-compatibility.js?v=southstabr-availability-gate-r4"></script>
+  <script type="module" src="https://southstabr.github.io/assets/js/global-compatibility.js?v=southstabr-availability-gate-r5"></script>
 </head>
 <body>
   <div id="app"></div>
