@@ -450,12 +450,13 @@ async function importLegacyLocalData(local) {
   if(!removeMigratedLocalFinanceData(local.entries))throw new Error("Finance was saved remotely, but the migrated browser copy could not be cleared safely. It remains available for recovery.");
   return {store:rebuilt.store,imported:true};
 }
-function isFinancePressureState() {
-  return ["pressure","critical","recovering"].includes(String(capacityState.state||"").toLowerCase()) ||
-    capacityState.newSessionsAllowed===false || Number(capacityState.loadScore)>=90;
+export function autosaveThresholdForCapacity(capacity) {
+  const state=String(capacity?.state||"").toLowerCase();
+  return ["pressure","critical","recovering"].includes(state) ||
+    capacity?.newSessionsAllowed===false || Number(capacity?.loadScore)>=90 ? 15 : 5;
 }
 function getAutosaveThreshold() {
-  return isFinancePressureState()?15:5;
+  return autosaveThresholdForCapacity(capacityState);
 }
 function getIdleFlushMs() {
   return isFinancePressureState()?60000:30000;
