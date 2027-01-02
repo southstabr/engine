@@ -7,7 +7,7 @@ import {
   CURRENCY_PROFILES
 } from "../finance/profiles.js";
 
-const FINANCE_API_URL = "https://southstabr-finance-ingress.southstabr-api.workers.dev";
+const FINANCE_API_URL = "https://southstabr-obsidian.southstabr-api.workers.dev";
 const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
 const COLLECTIONS = Object.freeze(Object.keys(blankState("BRL")).filter(key => Array.isArray(blankState("BRL")[key])));
 const LOCAL_ALTERNATE_FORMAT_KEYS = Object.freeze([
