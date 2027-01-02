@@ -27,7 +27,7 @@ test("FINANCE opens with a light banking theme and standard typography", () => {
 
 test("the new banking default is not overridden by a saved dark Atlas preference", () => {
   const storage = new MemoryStorage();
-  storage.setItem("southstar.finance.display.theme.v1", "dark");
+  storage.setItem("southstar.finance.display.theme.v2", "dark");
   assert.equal(readDisplayPreferences(storage).theme, "light");
 });
 
@@ -39,6 +39,25 @@ test("an existing saved text-size preference is retained and applied", () => {
   applyDisplayPreferences(root, preferences);
   assert.equal(root.documentElement.dataset.textSize, "xlarge");
   assert.equal(root.documentElement.dataset.theme, "light");
+});
+
+test("a stale local theme mirror cannot override the shared light default", () => {
+  const storage = new MemoryStorage();
+  storage.setItem("southstar.finance.display.theme.v2", "dark");
+  assert.equal(readDisplayPreferences(storage).theme, "light");
+});
+
+test("a theme change requires the shared preference bridge", () => {
+  const originalWindow = globalThis.window;
+  try {
+    delete globalThis.window;
+    assert.throws(
+      () => setDisplayPreference("theme", "dark", { storage: new MemoryStorage(), root: createRoot() }),
+      /shared appearance preference could not be saved/i
+    );
+  } finally {
+    if (originalWindow !== undefined) globalThis.window = originalWindow;
+  }
 });
 
 test("theme, text size, density and motion settings persist independently", () => {
