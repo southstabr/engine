@@ -6,27 +6,23 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/health", route =>
     route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify({ ok: true, coreReady: true }) })
   );
-  await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/admin/auth/me", route => {
-    const origin = "http://127.0.0.1:4173";
+  await page.route("**/admin/auth/me**", route => {
+    const requestHeaders = route.request().headers();
+    const origin = requestHeaders.origin || "http://127.0.0.1:4173";
+    const corsHeaders = {
+      "access-control-allow-origin": origin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-methods": "GET, HEAD, POST, OPTIONS",
+      "access-control-allow-headers": requestHeaders["access-control-request-headers"] || "content-type, x-device-id, authorization",
+      "vary": "Origin"
+    };
     if (route.request().method() === "OPTIONS") {
-      return route.fulfill({
-        status: 204,
-        headers: {
-          "access-control-allow-origin": origin,
-          "access-control-allow-credentials": "true",
-          "access-control-allow-methods": "GET, OPTIONS",
-          "access-control-allow-headers": "content-type, x-device-id"
-        }
-      });
+      return route.fulfill({ status: 204, headers: corsHeaders });
     }
     return route.fulfill({
       status: 401,
       contentType: "application/json; charset=utf-8",
-      headers: {
-        "access-control-allow-origin": origin,
-        "access-control-allow-credentials": "true",
-        "vary": "Origin"
-      },
+      headers: corsHeaders,
       body: JSON.stringify({ ok: false, error: "unauthorized" })
     });
   });
