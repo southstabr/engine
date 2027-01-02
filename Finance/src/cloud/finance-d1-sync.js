@@ -5,7 +5,7 @@ import {
   PROFILE_INDEX_KEY,
   PROFILE_DATA_PREFIX,
   CURRENCY_PROFILES
-} from "../finance/profiles.js";
+} from "../finance/profiles.js?v=finance-profiles-v2";
 
 const FINANCE_API_URL = "https://southstabr-finance-ingress.southstabr-api.workers.dev";
 const CURRENCIES = Object.freeze(["BRL","CAD","USD"]);
