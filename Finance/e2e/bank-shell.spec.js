@@ -6,6 +6,30 @@ test.beforeEach(async ({ page }) => {
   await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/health", route =>
     route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify({ ok: true, coreReady: true }) })
   );
+  await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/admin/auth/me", route => {
+    const origin = "http://127.0.0.1:4173";
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": origin,
+          "access-control-allow-credentials": "true",
+          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-headers": "content-type, x-device-id"
+        }
+      });
+    }
+    return route.fulfill({
+      status: 401,
+      contentType: "application/json; charset=utf-8",
+      headers: {
+        "access-control-allow-origin": origin,
+        "access-control-allow-credentials": "true",
+        "vary": "Origin"
+      },
+      body: JSON.stringify({ ok: false, error: "unauthorized" })
+    });
+  });
 });
 
 async function waitForPreloaderState(page, expression, label) {
@@ -61,7 +85,7 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
         window.__southstabrRevealAt = performance.now();
       }
     });
-    observer.observe(document.documentElement, {
+    observer.observe(document, {
       attributes: true,
       attributeFilter: ["data-southstabr-booting", "data-southstabr-revealing"]
     });
@@ -106,7 +130,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
         window.__southstabrGateShownAt = performance.now();
       }
     });
-    observer.observe(document.documentElement, {
+    observer.observe(document, {
       subtree: true,
       childList: true,
       attributes: true,
