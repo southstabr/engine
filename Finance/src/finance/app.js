@@ -51,7 +51,15 @@ function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
   const detail=document.getElementById("finance-capacity-detail");
   const meter=document.getElementById("finance-capacity-meter");
   const capacity=state?.capacity||{};
-  const score=Number.isFinite(Number(capacity.loadScore))?Number(capacity.loadScore):null;
+  if(state?.mode==="local-development"){
+    banner.dataset.state="unknown";
+    if(label)label.textContent="Finance · Local development";
+    if(detail)detail.textContent="D1 is not connected in this local test environment.";
+    if(meter)meter.hidden=true;
+    return;
+  }
+  const rawScore=capacity.loadScore;
+  const score=rawScore===null||rawScore===undefined||rawScore===""?null:Number.isFinite(Number(rawScore))?Number(rawScore):null;
   const writesPaused=state?.writesPaused===true||capacity.writesAllowed===false;
   const newSessionsPaused=state?.newSessionsPaused===true||capacity.newSessionsAllowed===false;
   const resourceState=writesPaused?"critical":String(capacity.state||"unknown").toLowerCase();
