@@ -9,7 +9,7 @@ import { refreshExchangeRates, readCachedExchangeSnapshot, loadPriceLevelIndices
 import { shoppingListTotals } from "./groceries.js";
 import { renderApp, renderFormModal } from "./views.js?v=finance-views-v2";
 import { initialiseReadabilityControls } from "../app/accessibility/readability.js";
-import { flushFinanceD1Sync } from "../cloud/finance-d1-sync.js";
+import { flushFinanceD1Sync } from "../cloud/finance-d1-sync.js?v=finance-d1-sync-v2";
 
 const root=document.getElementById("app");
 let route="home";
