@@ -360,7 +360,7 @@ test("all application consumers share one Core API and availability controller i
   expect(runtime.core).toHaveLength(1);
   expect(runtime.gate).toHaveLength(1);
   expect(runtime.core[0]).toContain("southstabr-core-api-v25");
-  expect(runtime.gate[0]).toContain("availability-gate-r27");
+  expect(runtime.gate[0]).toContain("availability-gate-r28");
 });
 
 test("repeated identical outage signals do not restart the seven-second recovery confirmation", async ({ page }) => {
