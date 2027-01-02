@@ -19,9 +19,45 @@ export const CURRENCY_PROFILES = Object.freeze({
 const arrayKeys = Object.keys(blankState("BRL")).filter(key=>Array.isArray(blankState("BRL")[key]));
 const dataKey = profileId => PROFILE_DATA_PREFIX + profileId;
 
-function announceCloudSyncChange(){
-  if(typeof window!=="undefined"&&typeof window.dispatchEvent==="function"&&typeof Event!=="undefined"){
-    window.dispatchEvent(new Event("finance:local-change"));
+function countLeafFields(value){
+  if(Array.isArray(value))return value.reduce((sum,item)=>sum+countLeafFields(item),0);
+  if(value&&typeof value==="object")return Object.values(value).reduce((sum,item)=>sum+countLeafFields(item),0);
+  return 1;
+}
+function countChangedFields(previous,next){
+  if(Object.is(previous,next))return 0;
+  if(Array.isArray(previous)&&Array.isArray(next)){
+    const previousHasIds=previous.every(item=>item&&typeof item==="object"&&typeof item.id==="string");
+    const nextHasIds=next.every(item=>item&&typeof item==="object"&&typeof item.id==="string");
+    if(previousHasIds&&nextHasIds){
+      const before=new Map(previous.map(item=>[item.id,item]));
+      const after=new Map(next.map(item=>[item.id,item]));
+      let changed=0;
+      for(const [id,value] of before){
+        if(!after.has(id))changed+=countLeafFields(value);
+        else changed+=countChangedFields(value,after.get(id));
+      }
+      for(const [id,value] of after)if(!before.has(id))changed+=countLeafFields(value);
+      if(previous.map(item=>item.id).join("\\u0000")!==next.map(item=>item.id).join("\\u0000"))changed+=1;
+      return changed;
+    }
+    return JSON.stringify(previous)===JSON.stringify(next)?0:1;
+  }
+  if(previous&&next&&typeof previous==="object"&&typeof next==="object"&&!Array.isArray(previous)&&!Array.isArray(next)){
+    const keys=new Set([...Object.keys(previous),...Object.keys(next)]);
+    let changed=0;
+    for(const key of keys){
+      if(!Object.hasOwn(previous,key))changed+=countLeafFields(next[key]);
+      else if(!Object.hasOwn(next,key))changed+=countLeafFields(previous[key]);
+      else changed+=countChangedFields(previous[key],next[key]);
+    }
+    return changed;
+  }
+  return JSON.stringify(previous)===JSON.stringify(next)?0:1;
+}
+function announceCloudSyncChange(detail={}){
+  if(typeof window!=="undefined"&&typeof window.dispatchEvent==="function"&&typeof CustomEvent!=="undefined"){
+    window.dispatchEvent(new CustomEvent("finance:local-change",{detail}));
   }
 }
 
@@ -72,8 +108,14 @@ export function saveProfileState(profile,state,storage){
   const target=storageTarget(storage);
   if(!profile?.id||!CURRENCY_PROFILES[profile.currency])throw new Error("Invalid financial profile.");
   if(state.currency!==profile.currency)throw new Error("Profile currency mismatch. No conversion was applied.");
-  target.setItem(dataKey(profile.id),JSON.stringify(normalizeProfileState(state,profile.currency)));
-  announceCloudSyncChange();
+  const key=dataKey(profile.id);
+  const normalized=normalizeProfileState(state,profile.currency);
+  const previousRaw=target.getItem(key);
+  let previous=null;
+  if(previousRaw!==null){try{previous=JSON.parse(previousRaw);}catch{previous=null;}}
+  const modifiedFields=previous===null?countLeafFields(normalized):countChangedFields(previous,normalized);
+  target.setItem(key,JSON.stringify(normalized));
+  if(modifiedFields>0)announceCloudSyncChange({profileId:profile.id,modifiedFields,allProfiles:false});
   return true;
 }
 
@@ -120,8 +162,12 @@ export function loadProfileState(profile,storage){
 export function saveProfileIndex(index,storage){
   const target=storageTarget(storage);
   validateProfileIndex(index);
+  const previousRaw=target.getItem(PROFILE_INDEX_KEY);
+  let previous=null;
+  if(previousRaw!==null){try{previous=JSON.parse(previousRaw);}catch{previous=null;}}
+  const modifiedFields=previous===null?countLeafFields(index):countChangedFields(previous,index);
   target.setItem(PROFILE_INDEX_KEY,JSON.stringify(index));
-  announceCloudSyncChange();
+  if(modifiedFields>0)announceCloudSyncChange({profileIndexChanged:true,modifiedFields,allProfiles:true,force:true});
   return index;
 }
 
