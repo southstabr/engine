@@ -8,9 +8,9 @@ The legacy direct-D1 Worker `finance-api` has been retired and deleted from Clou
 
 The Finance client uses only:
 
-`https://southstabr-finance-ingress.southstabr-api.workers.dev`
+`https://southstabr-obsidian.southstabr-api.workers.dev`
 
-The ingress does not connect to D1. It sends a signed service request to Obsidian. Obsidian verifies the service signature, user assertion, active session, account scope, area entitlement, operation contract, capacity admission and replay protection before calling the Finance provider.
+The Obsidian public entry validates the Finance request and internally signs its service request. The Finance module does not connect to D1. Obsidian verifies the service signature, user assertion, active session, account scope, area entitlement, operation contract, capacity admission and replay protection before calling the Finance provider.
 
 ## Credential ownership
 
