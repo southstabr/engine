@@ -4,7 +4,7 @@ import {
   loadProfileIndex, getActiveProfile, loadProfileState, saveProfileState,
   switchActiveProfile, createFinancialProfile, addHouseholdMember,
   archiveHouseholdMember, activeMembers
-} from "./profiles.js";
+} from "./profiles.js?v=finance-profiles-v2";
 import { refreshExchangeRates, readCachedExchangeSnapshot, loadPriceLevelIndices } from "./exchange.js";
 import { shoppingListTotals } from "./groceries.js";
 import { renderApp, renderFormModal } from "./views.js";
