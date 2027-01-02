@@ -67,6 +67,18 @@ export class BootScreen {
     document.documentElement.classList.remove("is-booting");
     document.body.classList.remove("is-booting");
     this.root.classList.remove("boot-is-exiting");
+    const estrela = window.SouthstabrEstrela;
+    if (typeof estrela?.notify === "function") {
+      this.root.classList.remove("is-visible");
+      this.root.hidden = true;
+      this.root.setAttribute("aria-hidden","true");
+      this.root.replaceChildren();
+      estrela.notify("ER-063",{
+        title:"Finance could not open",
+        message:"Finance could not complete a required startup check. Your financial records remain under the existing storage and recovery safeguards."
+      });
+      return;
+    }
     this.root.classList.add("is-visible");
     this.root.hidden = false;
     this.root.setAttribute("aria-hidden", "false");
