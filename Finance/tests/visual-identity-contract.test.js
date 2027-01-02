@@ -21,7 +21,7 @@ test("Finance starts only after SOUTHSTAR HUB membership and Cloudflare D1 stora
   assert.match(bootstrap, /initializeFinanceD1Sync/);
   assert.match(bootstrap, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
   assert.ok(bootstrap.indexOf("initializeFinanceD1Sync(") < bootstrap.indexOf('await import("./app.js")'), "Finance starts only after D1 storage is ready");
-  assert.match(bootstrap, /finance\/app\.js/);
+  assert.match(bootstrap, /await import\("\.\/app\.js"\)/);
   assert.doesNotMatch(page, /supabase|firebase/i);
 });
 
