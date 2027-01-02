@@ -479,7 +479,7 @@ async function refreshCapacityState() {
       };
     }
     publishState();
-    if(pendingModifiedFields>=getAutosaveThreshold()||pendingForceSync)scheduleSync();
+    if(pendingModifiedFields>=getAutosaveThreshold()||pendingForceSync)scheduleSync({detail:{modifiedFields:0}});
   }catch{
     // A missing telemetry sample must not override the coordinator's server-side
     // admission decision. Keep the last confirmed capacity state.
@@ -555,7 +555,7 @@ async function syncNow() {
 }
 function scheduleSync(event) {
   const detail=event?.detail||{};
-  const fields=Math.max(0,Number(detail.modifiedFields)||1);
+  const fields=detail.modifiedFields===undefined?(event?.type==="finance:local-change"?1:0):Math.max(0,Number(detail.modifiedFields)||0);
   pendingModifiedFields+=fields;
   if(typeof detail.profileId==="string"&&detail.profileId)pendingProfileIds.add(detail.profileId);
   if(detail.allProfiles===true||detail.profileIndexChanged===true)pendingAllProfiles=true;
@@ -635,7 +635,7 @@ export async function initializeFinanceD1Sync(bootstrapToken=null) {
   startIdentityWatch();
   window.addEventListener("finance:local-change",scheduleSync);
   window.addEventListener("online",()=>void syncNow());
-  window.addEventListener("finance:force-sync",()=>void syncNow());
+  window.addEventListener("finance:force-sync",forceSync);
   window.addEventListener("beforeunload",event=>{
     if(syncState==="pending"||syncState==="conflict"){
       event.preventDefault();
