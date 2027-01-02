@@ -450,6 +450,34 @@ async function importLegacyLocalData(local) {
   if(!removeMigratedLocalFinanceData(local.entries))throw new Error("Finance was saved remotely, but the migrated browser copy could not be cleared safely. It remains available for recovery.");
   return {store:rebuilt.store,imported:true};
 }
+const FINANCE_CAPACITY_STATES = new Set(["normal","attention","pressure","recovering","critical"]);
+
+export function normalizeFinanceCapacity(capacity) {
+  if(!capacity||typeof capacity!=="object"||Array.isArray(capacity)) {
+    return {
+      state:"unknown",loadScore:null,
+      newSessionsAllowed:null,readsAllowed:null,writesAllowed:null,
+      reason:"RESOURCE_STATE_UNAVAILABLE",sampledAt:null
+    };
+  }
+  const loadScore=typeof capacity.loadScore==="number"&&Number.isFinite(capacity.loadScore)
+    ? Math.round(Math.min(100,Math.max(0,capacity.loadScore)))
+    : null;
+  const triState=value=>typeof value==="boolean"?value:null;
+  return {
+    state:FINANCE_CAPACITY_STATES.has(String(capacity.state||"").toLowerCase())
+      ? String(capacity.state).toLowerCase() : "unknown",
+    loadScore,
+    newSessionsAllowed:triState(capacity.newSessionsAllowed),
+    readsAllowed:triState(capacity.readsAllowed),
+    writesAllowed:triState(capacity.writesAllowed),
+    reason:typeof capacity.reason==="string"&&capacity.reason.trim()
+      ? capacity.reason.slice(0,120) : "RESOURCE_STATE_UNAVAILABLE",
+    sampledAt:typeof capacity.sampledAt==="string"&&capacity.sampledAt.length<=64
+      ? capacity.sampledAt : null
+  };
+}
+
 export function autosaveThresholdForCapacity(capacity) {
   const state=String(capacity?.state||"").toLowerCase();
   return ["pressure","critical","recovering"].includes(state) ||
@@ -474,15 +502,7 @@ async function refreshCapacityState() {
     const currency=index?.profiles?.find(profile=>profile.id===index.activeProfileId)?.currency||"BRL";
     const data=await financeRequest("/v1/finance/status?currency="+encodeURIComponent(currency),{method:"GET"});
     if(data.capacity&&typeof data.capacity==="object"){
-      capacityState={
-        state:String(data.capacity.state||"unknown"),
-        loadScore:Number.isFinite(Number(data.capacity.loadScore))?Number(data.capacity.loadScore):null,
-        newSessionsAllowed:data.capacity.newSessionsAllowed===true,
-        readsAllowed:data.capacity.readsAllowed===true,
-        writesAllowed:data.capacity.writesAllowed===true,
-        reason:String(data.capacity.reason||"RESOURCE_STATE_UNAVAILABLE"),
-        sampledAt:data.capacity.sampledAt||null
-      };
+      capacityState=normalizeFinanceCapacity(data.capacity);
     }
     publishState();
     if(pendingModifiedFields>=getAutosaveThreshold()||pendingForceSync)scheduleSync({detail:{modifiedFields:0}});
