@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -30,7 +30,7 @@ export function resolveFinanceE2EFile(requestUrl, {
   } catch {
     return null;
   }
-  if (!pathname.startsWith("/") || pathname.includes("\\0")) return null;
+  if (!pathname.startsWith("/") || pathname.includes("\u0000")) return null;
 
   const sharedAsset = pathname === "/assets" || pathname.startsWith("/assets/");
   const root = resolve(sharedAsset ? sharedSiteRoot : financeRoot);
@@ -68,9 +68,16 @@ export function createFinanceE2EServer({
     }
 
     try {
-      const info = await stat(file);
+      const [realRoot, realFile] = await Promise.all([
+        realpath(file.startsWith(roots.sharedSiteRoot + sep) || file === roots.sharedSiteRoot
+          ? roots.sharedSiteRoot
+          : roots.financeRoot),
+        realpath(file)
+      ]);
+      if (!inside(realRoot, realFile)) throw Object.assign(new Error("Static path escaped its permitted root."), { code: "EACCES" });
+      const info = await stat(realFile);
       if (!info.isFile()) throw new Error("Not a file");
-      const body = method === "HEAD" ? null : await readFile(file);
+      const body = method === "HEAD" ? null : await readFile(realFile);
       response.writeHead(200, {
         "Content-Type": MIME_TYPES[extname(file).toLowerCase()] || "application/octet-stream",
         "Content-Length": info.size,
