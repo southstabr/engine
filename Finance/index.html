@@ -63,40 +63,22 @@
 <body>
   <div id="app"></div>
   <script type="module">
-    import { requireHubMembership } from "./src/hub-access.js";
-    import { initializeFinanceD1Sync } from "./src/cloud/finance-d1-sync.js?v=finance-d1-sync-v2";
-
-    function waitForAvailabilityRecovery() {
-      return new Promise(resolve => {
-        const finish = () => {
-          window.removeEventListener("southstabr:availability-restored", finish);
-          resolve();
-        };
-        window.addEventListener("southstabr:availability-restored", finish, { once: true });
-        if (!window.SouthstabrAvailabilityGate?.isActive?.()) finish();
-      });
-    }
-
-    async function startFinance() {
-      let membership = await requireHubMembership();
-      while (membership === false && window.SouthstabrAvailabilityGate?.isActive?.()) {
-        await waitForAvailabilityRecovery();
-        membership = await requireHubMembership();
-      }
-      if (membership !== true && membership?.authorized !== true) return false;
-      await initializeFinanceD1Sync(membership === true ? null : membership);
-      await import("./src/finance/app.js?v=finance-app-v2");
-      return true;
-    }
+    import { startFinanceWorkspace } from "./src/finance/bootstrap.js?v=finance-bootstrap-v2";
 
     try {
       await window.SouthstarLanguage?.ready;
-      await startFinance();
+      await startFinanceWorkspace();
       // The access decision and initial workspace render are complete.
       await window.__southstabrReleasePreloader?.();
     } catch (error) {
       if (window.SouthstabrAvailabilityGate?.isActive?.()) {
-        await waitForAvailabilityRecovery();
+        await new Promise(resolve => {
+          const finish = () => {
+            window.removeEventListener("southstabr:availability-restored", finish);
+            resolve();
+          };
+          window.addEventListener("southstabr:availability-restored", finish, { once: true });
+        });
         window.location.reload();
       } else {
         document.getElementById("app").innerHTML =
