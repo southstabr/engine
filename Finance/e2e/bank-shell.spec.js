@@ -53,6 +53,50 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
   expect(timing.elapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
 });
 
+test("an availability warning also waits 1.5 seconds after the star exits", async ({ page }) => {
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
+  await page.unroute(healthUrl);
+  await page.route(healthUrl, route => route.fulfill({
+    status: 503,
+    contentType: "application/json; charset=utf-8",
+    body: JSON.stringify({ ok: false, coreReady: false, error: "test_unavailable" })
+  }));
+
+  await page.addInitScript(() => {
+    window.__southstabrStarExitAt = null;
+    window.__southstabrGateShownAt = null;
+    document.addEventListener("animationend", event => {
+      if (event.target === document.documentElement &&
+          event.animationName === "southstabr-star-dismiss") {
+        window.__southstabrStarExitAt = performance.now();
+      }
+    }, true);
+    const observer = new MutationObserver(() => {
+      const gate = document.querySelector("#southstabr-availability-gate");
+      if (gate && !gate.hidden && window.__southstabrGateShownAt === null) {
+        window.__southstabrGateShownAt = performance.now();
+      }
+    });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["hidden"]
+    });
+  });
+
+  await page.goto("/");
+  await page.waitForFunction(() => window.__southstabrGateShownAt !== null);
+  const timing = await page.evaluate(() => ({
+    starExitAt: window.__southstabrStarExitAt,
+    gateShownAt: window.__southstabrGateShownAt,
+    elapsed: window.__southstabrGateShownAt - window.__southstabrStarExitAt
+  }));
+  expect(timing.starExitAt, JSON.stringify(timing)).not.toBeNull();
+  expect(timing.elapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
+  await expect(page.locator("#southstabr-availability-gate")).toBeVisible();
+});
+
 test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
   const startupDiagnostics=[];
   page.on("pageerror",error=>startupDiagnostics.push("PAGEERROR "+error.message));
