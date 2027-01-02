@@ -44,16 +44,30 @@ test("an existing saved text-size preference is retained and applied", () => {
 test("theme, text size, density and motion settings persist independently", () => {
   const storage = new MemoryStorage();
   const root = createRoot();
-  setDisplayPreference("theme", "dark", { storage, root });
-  setDisplayPreference("textSize", "large", { storage, root });
-  setDisplayPreference("density", "compact", { storage, root });
-  setDisplayPreference("motion", "reduced", { storage, root });
-  assert.deepEqual(readDisplayPreferences(storage), {
-    theme: "dark", textSize: "large", density: "compact", motion: "reduced"
-  });
-  assert.deepEqual(root.documentElement.dataset, {
-    theme: "dark", textSize: "large", density: "compact", motion: "reduced"
-  });
+  const originalWindow = globalThis.window;
+  let theme = "light";
+  globalThis.window = {
+    SouthstarPreferences: {
+      read: () => ({ language: "en-CA", theme }),
+      write: patch => { theme = patch.theme; return true; },
+      notify: () => true
+    }
+  };
+  try {
+    setDisplayPreference("theme", "dark", { storage, root });
+    setDisplayPreference("textSize", "large", { storage, root });
+    setDisplayPreference("density", "compact", { storage, root });
+    setDisplayPreference("motion", "reduced", { storage, root });
+    assert.deepEqual(readDisplayPreferences(storage), {
+      theme: "dark", textSize: "large", density: "compact", motion: "reduced"
+    });
+    assert.deepEqual(root.documentElement.dataset, {
+      theme: "dark", textSize: "large", density: "compact", motion: "reduced"
+    });
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });
 
 test("unsupported display values cannot be persisted", () => {
@@ -95,31 +109,12 @@ test("the shared SOUTHSTABR theme cookie overrides stale local values and receiv
   }
 });
 
-test("the FINANCE device-theme option clears the shared override without losing its local choice", () => {
+test("Finance rejects a device-theme option so every interface stays on light or dark", () => {
   const storage = new MemoryStorage();
-  const originalWindow = globalThis.window;
-  let theme = "dark";
-  globalThis.window = {
-    SouthstarPreferences: {
-      read: () => ({ language: "en-CA", theme }),
-      write: patch => {
-        theme = patch.clearTheme ? null : patch.theme;
-        return true;
-      },
-      notify: () => true
-    }
-  };
-  try {
-    const root = createRoot();
-    setDisplayPreference("theme", "system", { storage, root });
-    assert.equal(theme, null);
-    assert.equal(storage.getItem("southstar.finance.display.theme.v2"), "system");
-    assert.equal(root.documentElement.dataset.theme, "light");
-    assert.equal(readDisplayPreferences(storage).theme, "system");
-  } finally {
-    if (originalWindow === undefined) delete globalThis.window;
-    else globalThis.window = originalWindow;
-  }
+  const root = createRoot();
+  assert.throws(() => setDisplayPreference("theme", "system", { storage, root }), TypeError);
+  assert.equal(storage.getItem("southstar.finance.display.theme.v2"), null);
+  assert.equal(root.documentElement.dataset.theme, undefined);
 });
 
 test("Finance applies shared theme changes received from another same-origin tab", () => {
