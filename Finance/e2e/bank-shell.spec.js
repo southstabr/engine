@@ -403,3 +403,12 @@ test("fresh outage evidence cancels a pending recovery confirmation", async ({ p
   await page.waitForTimeout(2500);
   await expect(gate).toBeVisible();
 });
+
+test("Finance exposes D1 capacity state and a verified save-and-exit control", async ({ page }) => {
+  await page.goto("/");
+  const banner = page.locator("#finance-capacity-banner");
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("Local development");
+  await expect(page.locator('[data-action="save-exit"]')).toBeVisible();
+  await expect(page.locator('[data-action="save-exit"]')).toBeEnabled();
+});
