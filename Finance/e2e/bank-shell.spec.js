@@ -89,6 +89,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
 
   await page.addInitScript(() => {
     window.__southstabrStarExitAt = null;
+    window.__southstabrGatePendingAt = null;
     window.__southstabrGateShownAt = null;
     document.addEventListener("animationend", event => {
       if (event.target === document.documentElement &&
@@ -98,6 +99,9 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
     }, true);
     const observer = new MutationObserver(() => {
       const gate = document.querySelector("#southstabr-availability-gate");
+      if (gate?.dataset.pendingConfirm === "true" && window.__southstabrGatePendingAt === null) {
+        window.__southstabrGatePendingAt = performance.now();
+      }
       if (gate && !gate.hidden && window.__southstabrGateShownAt === null) {
         window.__southstabrGateShownAt = performance.now();
       }
@@ -106,7 +110,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["hidden"]
+      attributeFilter: ["hidden", "data-pending-confirm"]
     });
   });
 
@@ -114,12 +118,40 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
   await waitForPreloaderState(page, () => window.__southstabrGateShownAt !== null, "Availability gate reveal");
   const timing = await page.evaluate(() => ({
     starExitAt: window.__southstabrStarExitAt,
+    gatePendingAt: window.__southstabrGatePendingAt,
     gateShownAt: window.__southstabrGateShownAt,
-    elapsed: window.__southstabrGateShownAt - window.__southstabrStarExitAt
+    elapsedAfterStar: window.__southstabrGateShownAt - window.__southstabrStarExitAt,
+    confirmationElapsed: window.__southstabrGateShownAt - window.__southstabrGatePendingAt
   }));
   expect(timing.starExitAt, JSON.stringify(timing)).not.toBeNull();
-  expect(timing.elapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
+  expect(timing.gatePendingAt, JSON.stringify(timing)).not.toBeNull();
+  expect(timing.elapsedAfterStar, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
+  expect(timing.confirmationElapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(7000);
   await expect(page.locator("#southstabr-availability-gate")).toBeVisible();
+});
+
+test("a single successful recovery response cannot remove the availability gate", async ({ page }) => {
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
+  await page.unroute(healthUrl);
+  let healthy = false;
+  await page.route(healthUrl, route => route.fulfill({
+    status: healthy ? 200 : 503,
+    contentType: "application/json; charset=utf-8",
+    body: JSON.stringify(healthy
+      ? { ok: true, coreReady: true }
+      : { ok: false, coreReady: false, error: "test_unavailable" })
+  }));
+
+  await page.goto("/");
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.show({ code: "test_unavailable" }));
+  const gate = page.locator("#southstabr-availability-gate");
+  await expect(gate).toBeVisible({ timeout: 12000 });
+
+  healthy = true;
+  await page.evaluate(() => window.SouthstabrAvailabilityGate?.clear());
+  await page.waitForTimeout(3000);
+  await expect(gate).toBeVisible();
+  await expect(gate).toBeHidden({ timeout: 12000 });
 });
 
 test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
