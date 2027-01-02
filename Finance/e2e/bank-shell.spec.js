@@ -8,6 +8,31 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+async function waitForPreloaderState(page, expression, label) {
+  const diagnostics = [];
+  page.on("requestfailed", request => diagnostics.push("REQUEST " + request.url() + " " + (request.failure()?.errorText || "failed")));
+  page.on("pageerror", error => diagnostics.push("PAGEERROR " + error.message));
+  page.on("console", message => { if (message.type() === "error") diagnostics.push("CONSOLE " + message.text()); });
+  try {
+    await page.waitForFunction(expression, null, { timeout: 8000 });
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      releaseFunction: typeof window.__southstabrReleasePreloader,
+      booting: document.documentElement.dataset.southstabrBooting || null,
+      resolving: document.documentElement.dataset.southstabrResolving || null,
+      fading: document.documentElement.dataset.southstabrFading || null,
+      revealing: document.documentElement.dataset.southstabrRevealing || null,
+      gate: document.querySelector("#southstabr-availability-gate") ? {
+        hidden: document.querySelector("#southstabr-availability-gate").hidden,
+        pending: document.querySelector("#southstabr-availability-gate").dataset.pendingReveal || null
+      } : null,
+      scripts: [...document.scripts].map(script => script.src).filter(Boolean),
+      sharedResources: performance.getEntriesByType("resource").map(entry => entry.name).filter(name => name.includes("southstabr.github.io/assets/"))
+    }));
+    throw new Error(label + " did not complete: " + JSON.stringify({ state, diagnostics, cause: error.message }));
+  }
+}
+
 async function assertAvailabilityGateHidden(page) {
   const gate = page.locator("#southstabr-availability-gate");
   await expect(gate).toHaveCount(1);
@@ -43,7 +68,7 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
   });
 
   await page.goto("/");
-  await page.waitForFunction(() => window.__southstabrRevealAt !== null);
+  await waitForPreloaderState(page, () => window.__southstabrRevealAt !== null, "Preloader reveal");
   const timing = await page.evaluate(() => ({
     starExitAt: window.__southstabrStarExitAt,
     revealAt: window.__southstabrRevealAt,
@@ -86,7 +111,7 @@ test("an availability warning also waits 1.5 seconds after the star exits", asyn
   });
 
   await page.goto("/");
-  await page.waitForFunction(() => window.__southstabrGateShownAt !== null);
+  await waitForPreloaderState(page, () => window.__southstabrGateShownAt !== null, "Availability gate reveal");
   const timing = await page.evaluate(() => ({
     starExitAt: window.__southstabrStarExitAt,
     gateShownAt: window.__southstabrGateShownAt,
