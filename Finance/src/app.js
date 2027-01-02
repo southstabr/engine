@@ -1872,8 +1872,12 @@ function wireSettingsPageActions(){
   settingsSection=button.dataset.settingsSection;render();
  }));
  view.querySelectorAll("[data-display-setting]").forEach(button=>button.addEventListener("click",()=>{
-  displayPreferences=setDisplayPreference(button.dataset.displaySetting,button.dataset.displayValue,{root:document});
-  render();
+  try{
+   displayPreferences=setDisplayPreference(button.dataset.displaySetting,button.dataset.displayValue,{root:document});
+   render();
+  }catch(error){
+   notify(error instanceof Error?error.message:"Could not save this display preference.","error");
+  }
  }));
  view.querySelector("[data-settings-back]")?.addEventListener("click",closeSettingsPage);
 }
