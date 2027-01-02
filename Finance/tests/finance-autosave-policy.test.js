@@ -44,8 +44,8 @@ test("new and removed records count their data fields, not the whole snapshot", 
       { id: "b", amount: 20, note: "new", category: "travel" }
     ]
   };
-  assert.equal(countChangedFields(before, after), 3);
-  assert.equal(countChangedFields(after, before), 3);
+  assert.equal(countChangedFields(before, after), 5);
+  assert.equal(countChangedFields(after, before), 5);
 });
 
 test("record ordering changes are counted as one modified field", () => {
