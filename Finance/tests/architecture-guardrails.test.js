@@ -142,7 +142,7 @@ test("local Finance development explicitly passes the HUB membership gate", asyn
 
 test("Finance client uses only the Obsidian ingress for remote data and holds no database credentials", async () => {
   const source = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
-  assert.match(source, /const FINANCE_API_URL = "https:\/\/southstabr-obsidian\.southstabr-api\.workers\.dev"/);
+  assert.match(source, /const FINANCE_API_URL = "https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev"/);
   assert.doesNotMatch(source, /finance-api\.southstabr-api\.workers\.dev/);
   assert.doesNotMatch(source, /FINANCE_DB|AUTH_TOKEN_SECRET|FINANCE_DATA_ENCRYPTION_KEY/);
 });
