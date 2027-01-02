@@ -24,7 +24,7 @@ function countLeafFields(value){
   if(value&&typeof value==="object")return Object.values(value).reduce((sum,item)=>sum+countLeafFields(item),0);
   return 1;
 }
-function countChangedFields(previous,next){
+export function countChangedFields(previous,next){
   if(Object.is(previous,next))return 0;
   if(Array.isArray(previous)&&Array.isArray(next)){
     const previousHasIds=previous.every(item=>item&&typeof item==="object"&&typeof item.id==="string");
