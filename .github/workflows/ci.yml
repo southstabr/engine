@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the shared public-site asset root
+        run: git clone --depth 1 --branch main https://github.com/southstabr/southstabr.github.io.git shared-site
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,6 +27,8 @@ jobs:
         working-directory: Finance
       - run: npm run test:e2e
         working-directory: Finance
+        env:
+          SOUTHSTABR_SHARED_SITE_ROOT: ${{ github.workspace }}/shared-site
       - uses: actions/upload-artifact@v4
         if: always()
         with:
