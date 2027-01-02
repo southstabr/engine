@@ -63,6 +63,7 @@ function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
   const writesPaused=state?.writesPaused===true||capacity.writesAllowed===false;
   const newSessionsPaused=state?.newSessionsPaused===true||capacity.newSessionsAllowed===false;
   const resourceState=writesPaused?"critical":String(capacity.state||"unknown").toLowerCase();
+  const pressureActive=newSessionsPaused||["pressure","recovering","critical"].includes(resourceState);
   banner.dataset.state=resourceState;
   if(label)label.textContent=writesPaused
     ?(capacity.reason==="RESOURCE_DATABASE_UNAVAILABLE"?"Finance D1 · Database unavailable":"Finance D1 · Critical capacity")
@@ -78,8 +79,8 @@ function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
       detail.textContent="OBSIDIAN has paused writes at a critical capacity state.";
     else if(resourceState==="unknown"&&newSessionsPaused)
       detail.textContent="OBSIDIAN is withholding new sessions until fresh telemetry confirms capacity. Current sessions can continue.";
-    else if(newSessionsPaused)
-      detail.textContent="Preventive admission limit active. Current sessions can finish; autosave batches 15 changed fields.";
+    else if(pressureActive)
+      detail.textContent=(score===null?"Preventive admission limit active.":"Observed load "+Math.round(score)+"%. Preventive admission limit active.")+" Current sessions can finish; autosave batches 15 changed fields.";
     else if(score!==null)
       detail.textContent="Observed load "+Math.round(score)+"%. Autosave batches 5 changed fields.";
     else detail.textContent="Capacity sample unavailable. Server-side admission controls remain authoritative.";
