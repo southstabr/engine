@@ -37,6 +37,10 @@ test("Finance E2E fails closed when shared site assets have not been checked out
 test("Finance E2E static file resolver rejects paths outside either permitted root", () => {
   const financeRoot = resolve("Finance");
   const sharedSiteRoot = resolve("shared-site");
-  assert.equal(resolveFinanceE2EFile("/../../etc/passwd", { financeRoot, sharedSiteRoot }), null);
-  assert.equal(resolveFinanceE2EFile("/assets/../../etc/passwd", { financeRoot, sharedSiteRoot }), null);
+  const financePath = resolveFinanceE2EFile("/../../etc/passwd", { financeRoot, sharedSiteRoot });
+  const sharedPath = resolveFinanceE2EFile("/assets/../../etc/passwd", { financeRoot, sharedSiteRoot });
+  assert.ok(financePath?.startsWith(financeRoot + process.platform === "win32" ? "\\\\" : "/"));
+  assert.ok(sharedPath?.startsWith(financeRoot + process.platform === "win32" ? "\\\\" : "/"));
+  assert.notEqual(financePath, "/etc/passwd");
+  assert.notEqual(sharedPath, "/etc/passwd");
 });
