@@ -493,7 +493,7 @@ function scheduleCapacityRefresh() {
     capacityRefreshTimer=null;
     await refreshCapacityState();
     if(syncState!=="locked")scheduleCapacityRefresh();
-  },30000);
+  },120000);
 }
 async function syncNow() {
   if(syncRunning){syncRequested=true;return;}
