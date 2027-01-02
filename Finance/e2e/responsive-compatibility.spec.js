@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   // The shared runtime probes the production Core health endpoint on startup.
   // Keep Finance UI tests deterministic and isolated from production availability.
-  await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/health", route =>
+  await page.route("https://southstabr-obsidian.southstabr-api.workers.dev/health", route =>
     route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify({ ok: true, coreReady: true }) })
   );
 });
