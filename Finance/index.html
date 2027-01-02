@@ -85,7 +85,7 @@
       }
       if (membership !== true && membership?.authorized !== true) return false;
       await initializeFinanceD1Sync(membership === true ? null : membership);
-      await import("./src/finance/app.js");
+      await import("./src/finance/app.js?v=finance-app-v2");
       return true;
     }
 
