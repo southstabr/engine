@@ -87,6 +87,7 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
     });
     observer.observe(document, {
       attributes: true,
+      subtree: true,
       attributeFilter: ["data-southstabr-booting", "data-southstabr-revealing"]
     });
   });
