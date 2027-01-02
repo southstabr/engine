@@ -20,6 +20,39 @@ async function assertAvailabilityGateHidden(page) {
   expect(state).toEqual({ hidden: true, display: "none", pointerEvents: "none" });
 }
 
+test("startup interface waits 1.5 seconds after the star has fully exited", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__southstabrStarExitAt = null;
+    window.__southstabrRevealAt = null;
+    document.addEventListener("animationend", event => {
+      if (event.target === document.documentElement &&
+          event.animationName === "southstabr-star-dismiss") {
+        window.__southstabrStarExitAt = performance.now();
+      }
+    }, true);
+    const observer = new MutationObserver(() => {
+      if (document.documentElement.dataset.southstabrRevealing === "true" &&
+          window.__southstabrRevealAt === null) {
+        window.__southstabrRevealAt = performance.now();
+      }
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-southstabr-booting", "data-southstabr-revealing"]
+    });
+  });
+
+  await page.goto("/");
+  await page.waitForFunction(() => window.__southstabrRevealAt !== null);
+  const timing = await page.evaluate(() => ({
+    starExitAt: window.__southstabrStarExitAt,
+    revealAt: window.__southstabrRevealAt,
+    elapsed: window.__southstabrRevealAt - window.__southstabrStarExitAt
+  }));
+  expect(timing.starExitAt, JSON.stringify(timing)).not.toBeNull();
+  expect(timing.elapsed, JSON.stringify(timing)).toBeGreaterThanOrEqual(1500);
+});
+
 test("Finance opens as a manual personal-finance workspace with twenty-four areas", async ({ page }) => {
   const startupDiagnostics=[];
   page.on("pageerror",error=>startupDiagnostics.push("PAGEERROR "+error.message));
