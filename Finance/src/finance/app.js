@@ -60,27 +60,33 @@ function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
   }
   const rawScore=capacity.loadScore;
   const score=rawScore===null||rawScore===undefined||rawScore===""?null:Number.isFinite(Number(rawScore))?Number(rawScore):null;
-  const writesPaused=state?.writesPaused===true||capacity.writesAllowed===false;
+  const writesPermission=typeof capacity.writesAllowed==="boolean"?capacity.writesAllowed:null;
+  const writesPaused=state?.writesPaused===true||writesPermission===false;
+  const writesUnconfirmed=!writesPaused&&writesPermission===null;
   const newSessionsPaused=state?.newSessionsPaused===true||capacity.newSessionsAllowed===false;
   const resourceState=writesPaused?"critical":String(capacity.state||"unknown").toLowerCase();
   const pressureActive=newSessionsPaused||["pressure","recovering","critical"].includes(resourceState);
   banner.dataset.state=resourceState;
   if(label)label.textContent=writesPaused
     ?(capacity.reason==="RESOURCE_DATABASE_UNAVAILABLE"?"Finance D1 · Database unavailable":"Finance D1 · Critical capacity")
-    :resourceState==="unknown"&&newSessionsPaused
-      ?"Finance D1 · Awaiting capacity evidence"
-      :newSessionsPaused
-        ?"Finance D1 · New sessions paused"
-        :"Finance D1 · "+resourceState;
+    :writesUnconfirmed
+      ?"Finance D1 · Write permission unconfirmed"
+      :resourceState==="unknown"&&newSessionsPaused
+        ?"Finance D1 · Awaiting capacity evidence"
+        :newSessionsPaused
+          ?"Finance D1 · New sessions paused"
+          :"Finance D1 · "+resourceState;
   if(detail){
     if(writesPaused&&capacity.reason==="RESOURCE_DATABASE_UNAVAILABLE")
       detail.textContent="The Finance database is unavailable. Writes are blocked; no successful save is being claimed.";
     else if(writesPaused)
       detail.textContent="OBSIDIAN has paused writes at a critical capacity state.";
+    else if(writesUnconfirmed)
+      detail.textContent="OBSIDIAN has not confirmed Finance write permission from fresh capacity evidence. Keep this page open; a save is complete only after the server confirms it.";
     else if(resourceState==="unknown"&&newSessionsPaused)
       detail.textContent="OBSIDIAN is withholding new sessions until fresh telemetry confirms capacity. Current sessions can continue.";
     else if(pressureActive)
-      detail.textContent=(score===null?"Preventive admission limit active.":"Observed load "+Math.round(score)+"%. Preventive admission limit active.")+" Current sessions can finish; autosave batches 15 changed fields.";
+      detail.textContent=(score===null?"Preventive admission limit active.":"Observed load "+Math.round(score)+"%. Preventive admission limit active.")+" Writes remain permitted; autosave batches 15 changed fields.";
     else if(score!==null)
       detail.textContent="Observed load "+Math.round(score)+"%. Autosave batches 5 changed fields.";
     else detail.textContent="Capacity sample unavailable. Server-side admission controls remain authoritative.";

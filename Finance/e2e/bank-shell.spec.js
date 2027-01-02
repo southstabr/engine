@@ -450,3 +450,22 @@ test("Finance distinguishes preventive admission pressure from database unavaila
   await expect(page.locator("#finance-capacity-label")).toHaveText("Finance D1 · Database unavailable");
   await expect(page.locator("#finance-capacity-detail")).toContainText("database is unavailable");
 });
+
+test("Finance never implies writes are available while Obsidian capacity permission is unconfirmed", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__FINANCE_APP_READY__ === true &&
+    window.__FINANCE_STORAGE_STATE__?.mode === "local-development");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("finance:sync-state", {
+    detail: {
+      capacity: {
+        state: "unknown", loadScore: null, newSessionsAllowed: null,
+        readsAllowed: null, writesAllowed: null, reason: "RESOURCE_STATE_UNAVAILABLE"
+      },
+      newSessionsPaused: false, writesPaused: false
+    }
+  })));
+  await expect(page.locator("#finance-capacity-label")).toHaveText("Finance D1 · Write permission unconfirmed");
+  await expect(page.locator("#finance-capacity-detail")).toContainText("has not confirmed Finance write permission");
+  await expect(page.locator("#finance-capacity-detail")).not.toContainText("autosave batches");
+  await expect(page.locator("#finance-capacity-meter")).toBeHidden();
+});
