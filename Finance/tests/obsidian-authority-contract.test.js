@@ -13,7 +13,7 @@ test("Finance obtains its identity and entitlement decision from Obsidian Core",
 
 test("Finance data requests use only the dedicated Finance ingress", async () => {
   const source = await read("../src/cloud/finance-d1-sync.js");
-  assert.match(source, /FINANCE_API_URL\s*=\s*["']https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev["']/);
+  assert.match(source, /FINANCE_API_URL\s*=\s*["']https:\/\/southstabr-obsidian\.southstabr-api\.workers\.dev["']/);
   assert.match(source, /Authorization/);
   assert.match(source, /getHubToken/);
   assert.doesNotMatch(source, /DATABASE_URL|(?:postgres(?:ql)?|mysql|mariadb|mongodb):\/\/|@[^\/\s]*(?:database|postgres|mysql|mongo)/i);
