@@ -37,8 +37,8 @@ test("Finance E2E fails closed when shared site assets have not been checked out
 test("Finance E2E static file resolver rejects paths outside either permitted root", () => {
   const financeRoot = resolve("Finance");
   const sharedSiteRoot = resolve("shared-site");
-  const financePath = resolveFinanceE2EFile("/../../etc/passwd", { financeRoot, sharedSiteRoot });
-  const sharedPath = resolveFinanceE2EFile("/assets/../../etc/passwd", { financeRoot, sharedSiteRoot });
+  const financePath = resolveFinanceE2EFile("/../../../../../../etc/passwd", { financeRoot, sharedSiteRoot });
+  const sharedPath = resolveFinanceE2EFile("/assets/../../../../../../etc/passwd", { financeRoot, sharedSiteRoot });
   assert.equal(financePath, null);
   assert.equal(sharedPath, null);
 });
@@ -95,11 +95,11 @@ test("Finance E2E does not follow a symlink outside a permitted static root", as
   const outsideRoot = join(base, "outside");
   const server = createFinanceE2EServer({ financeRoot, sharedSiteRoot });
   try {
-    await mkdir(join(financeRoot, "assets"), { recursive: true });
+    await mkdir(financeRoot, { recursive: true });
     await mkdir(sharedSiteRoot, { recursive: true });
     await mkdir(outsideRoot, { recursive: true });
     await writeFile(join(outsideRoot, "secret.txt"), "must not be served");
-    await symlink(join(outsideRoot, "secret.txt"), join(financeRoot, "assets", "leak.txt"));
+    await symlink(join(outsideRoot, "secret.txt"), join(financeRoot, "leak.txt"));
 
     await new Promise((resolveListen, reject) => {
       server.once("error", reject);
@@ -107,7 +107,7 @@ test("Finance E2E does not follow a symlink outside a permitted static root", as
     });
     const address = server.address();
     assert.ok(address && typeof address === "object");
-    const response = await fetch("http://127.0.0.1:" + address.port + "/assets/leak.txt");
+    const response = await fetch("http://127.0.0.1:" + address.port + "/leak.txt");
     assert.equal(response.status, 500);
     assert.equal(await response.text(), "Static test server error");
   } finally {
