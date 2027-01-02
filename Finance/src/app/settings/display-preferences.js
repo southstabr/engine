@@ -62,7 +62,7 @@ export function readDisplayPreferences(storage) {
   const target = getStorage(storage);
   const values=Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [
     key,
-    safeRead(target, key, STORAGE_KEYS[key], fallback)
+    key === "theme" ? fallback : safeRead(target, key, STORAGE_KEYS[key], fallback)
   ]));
   // The shared SOUTHSTABR cookie is the only authority for light/dark.
   const globalTheme=sharedTheme();
