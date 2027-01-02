@@ -68,10 +68,10 @@ export function createFinanceE2EServer({
     }
 
     try {
+      const isSharedAsset = Boolean(roots.sharedSiteRoot) &&
+        (file === roots.sharedSiteRoot || file.startsWith(roots.sharedSiteRoot + sep));
       const [realRoot, realFile] = await Promise.all([
-        realpath(file.startsWith(roots.sharedSiteRoot + sep) || file === roots.sharedSiteRoot
-          ? roots.sharedSiteRoot
-          : roots.financeRoot),
+        realpath(isSharedAsset ? roots.sharedSiteRoot : roots.financeRoot),
         realpath(file)
       ]);
       if (!inside(realRoot, realFile)) throw Object.assign(new Error("Static path escaped its permitted root."), { code: "EACCES" });
