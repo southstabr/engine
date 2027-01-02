@@ -2,8 +2,14 @@ name: Finance banking shell CI
 on:
   push:
     branches: [main]
+    paths:
+      - "Finance/**"
+      - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "Finance/**"
+      - ".github/workflows/ci.yml"
 concurrency:
   group: engine-finance-ci-${{ github.ref }}
   cancel-in-progress: true
