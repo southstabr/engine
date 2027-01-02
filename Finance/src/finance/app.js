@@ -7,7 +7,7 @@ import {
 } from "./profiles.js?v=finance-profiles-v2";
 import { refreshExchangeRates, readCachedExchangeSnapshot, loadPriceLevelIndices } from "./exchange.js";
 import { shoppingListTotals } from "./groceries.js";
-import { renderApp, renderFormModal } from "./views.js";
+import { renderApp, renderFormModal } from "./views.js?v=finance-views-v2";
 import { initialiseReadabilityControls } from "../app/accessibility/readability.js";
 import { flushFinanceD1Sync } from "../cloud/finance-d1-sync.js";
 
