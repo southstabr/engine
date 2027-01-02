@@ -20,7 +20,7 @@ test("Family restrictions and temporary outages are not misreported as a payment
  assert.match(source,/if\(!loginRequired&&!paymentRequired\)return/);
 });
 test("Finance data requests use the Obsidian ingress and never address the retired direct-D1 Worker",()=>{
- assert.match(client,/const FINANCE_API_URL = "https:\/\/southstabr-obsidian\.southstabr-api\.workers\.dev"/);
+ assert.match(client,/const FINANCE_API_URL = "https:\/\/southstabr-finance-ingress\.southstabr-api\.workers\.dev"/);
  assert.doesNotMatch(client,/finance-api\.southstabr-api\.workers\.dev/);
  assert.doesNotMatch(client,/FINANCE_DATA_ENCRYPTION_KEY|AUTH_TOKEN_SECRET|FINANCE_DB/);
 });
