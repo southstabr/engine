@@ -621,6 +621,7 @@ export async function initializeFinanceD1Sync(bootstrapToken=null) {
     const hydrated=hydrateMemoryFromRemote(remote);
     initial=hydrated;
     if(!hydrated.index)throw new Error("The Finance database returned an invalid profile set.");
+    await seedPersistedDigests(hydrated.index,hydrated.store);
     // Never import or delete a legacy browser copy when the D1 account already has data.
   }else if(localLegacy.hasData){
     initial=await importLegacyLocalData(localLegacy);
@@ -636,8 +637,10 @@ export async function initializeFinanceD1Sync(bootstrapToken=null) {
   window.addEventListener("finance:local-change",scheduleSync);
   window.addEventListener("online",()=>void syncNow());
   window.addEventListener("finance:force-sync",forceSync);
+  await refreshCapacityState();
+  scheduleCapacityRefresh();
   window.addEventListener("beforeunload",event=>{
-    if(syncState==="pending"||syncState==="conflict"){
+    if(syncState==="pending"||syncState==="conflict"||pendingModifiedFields>0){
       event.preventDefault();
       event.returnValue="";
     }
