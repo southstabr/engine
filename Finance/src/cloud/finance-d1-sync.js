@@ -450,34 +450,126 @@ async function importLegacyLocalData(local) {
   if(!removeMigratedLocalFinanceData(local.entries))throw new Error("Finance was saved remotely, but the migrated browser copy could not be cleared safely. It remains available for recovery.");
   return {store:rebuilt.store,imported:true};
 }
+function isFinancePressureState() {
+  return ["pressure","critical","recovering"].includes(String(capacityState.state||"").toLowerCase()) ||
+    capacityState.newSessionsAllowed===false || Number(capacityState.loadScore)>=90;
+}
+function getAutosaveThreshold() {
+  return isFinancePressureState()?15:5;
+}
+function getIdleFlushMs() {
+  return isFinancePressureState()?60000:30000;
+}
+async function refreshCapacityState() {
+  if(!signedInUserId||syncState==="locked"||!storage)return capacityState;
+  try{
+    const rawIndex=storage.getItem(PROFILE_INDEX_KEY);
+    const index=rawIndex?JSON.parse(rawIndex):null;
+    const currency=index?.profiles?.find(profile=>profile.id===index.activeProfileId)?.currency||"BRL";
+    const data=await financeRequest("/v1/finance/status?currency="+encodeURIComponent(currency),{method:"GET"});
+    if(data.capacity&&typeof data.capacity==="object"){
+      capacityState={
+        state:String(data.capacity.state||"unknown"),
+        loadScore:Number.isFinite(Number(data.capacity.loadScore))?Number(data.capacity.loadScore):null,
+        newSessionsAllowed:data.capacity.newSessionsAllowed===true,
+        readsAllowed:data.capacity.readsAllowed===true,
+        writesAllowed:data.capacity.writesAllowed===true,
+        reason:String(data.capacity.reason||"RESOURCE_STATE_UNAVAILABLE"),
+        sampledAt:data.capacity.sampledAt||null
+      };
+    }
+    publishState();
+    if(pendingModifiedFields>=getAutosaveThreshold()||pendingForceSync)scheduleSync();
+  }catch{
+    // A missing telemetry sample must not override the coordinator's server-side
+    // admission decision. Keep the last confirmed capacity state.
+  }
+  return capacityState;
+}
+function scheduleCapacityRefresh() {
+  if(capacityRefreshTimer)clearTimeout(capacityRefreshTimer);
+  capacityRefreshTimer=window.setTimeout(async()=>{
+    capacityRefreshTimer=null;
+    await refreshCapacityState();
+    if(syncState!=="locked")scheduleCapacityRefresh();
+  },30000);
+}
 async function syncNow() {
   if(syncRunning){syncRequested=true;return;}
+  if(!storage)return;
+  if(capacityState.writesAllowed===false){
+    syncState="pending";
+    syncError="Finance writes are temporarily paused by OBSIDIAN capacity control. Your current changes remain in this page's protected memory.";
+    publishState();
+    if(syncTimer)clearTimeout(syncTimer);
+    syncTimer=window.setTimeout(async()=>{
+      syncTimer=null;
+      await refreshCapacityState();
+      if(capacityState.writesAllowed!==false)void syncNow();
+    },15000);
+    return;
+  }
   syncRunning=true;
+  const captured={
+    fields:pendingModifiedFields,
+    profileIds:new Set(pendingProfileIds),
+    allProfiles:pendingAllProfiles,
+    force:pendingForceSync
+  };
+  const targetAllProfiles=captured.allProfiles||captured.profileIds.size===0;
+  pendingModifiedFields=0;
+  pendingProfileIds.clear();
+  pendingAllProfiles=false;
+  pendingForceSync=false;
   try{
     const rawIndex=storage.getItem(PROFILE_INDEX_KEY);
     if(!rawIndex)return;
     const index=JSON.parse(rawIndex);
-    for(const profile of index.profiles){
-      await persistProfile(profile,index,storage);
-    }
-    syncState="saved";
+    const profiles=targetAllProfiles?index.profiles:index.profiles.filter(profile=>captured.profileIds.has(profile.id));
+    for(const profile of profiles)await persistProfile(profile,index,storage);
+    syncState=pendingModifiedFields>0?"pending":"saved";
     syncError="";
     lastSyncAt=new Date().toISOString();
     publishState();
   }catch(error){
+    pendingModifiedFields+=captured.fields;
+    for(const profileId of captured.profileIds)pendingProfileIds.add(profileId);
+    pendingAllProfiles=pendingAllProfiles||captured.allProfiles;
+    pendingForceSync=pendingForceSync||captured.force;
     syncState=error.status===409?"conflict":"pending";
     syncError=String(error.message||error);
     publishState();
+    if(syncState==="pending"){
+      if(syncTimer)clearTimeout(syncTimer);
+      syncTimer=window.setTimeout(()=>{syncTimer=null;void syncNow();},15000);
+    }
   }finally{
     syncRunning=false;
-    if(syncRequested){syncRequested=false;void syncNow();}
+    if(syncRequested&&syncState!=="conflict"&&capacityState.writesAllowed!==false){
+      syncRequested=false;
+      void syncNow();
+    }else if(pendingModifiedFields>0&&syncState!=="conflict"&&!syncTimer){
+      scheduleSync();
+    }
   }
 }
-function scheduleSync() {
-  if(syncTimer)clearTimeout(syncTimer);
+function scheduleSync(event) {
+  const detail=event?.detail||{};
+  const fields=Math.max(0,Number(detail.modifiedFields)||1);
+  pendingModifiedFields+=fields;
+  if(typeof detail.profileId==="string"&&detail.profileId)pendingProfileIds.add(detail.profileId);
+  if(detail.allProfiles===true||detail.profileIndexChanged===true)pendingAllProfiles=true;
+  if(detail.force===true)pendingForceSync=true;
   syncState="pending";
+  syncError="";
   publishState();
-  syncTimer=setTimeout(()=>void syncNow(),900);
+  if(syncTimer)clearTimeout(syncTimer);
+  const thresholdReached=pendingForceSync||pendingModifiedFields>=getAutosaveThreshold();
+  const delay=pendingForceSync?0:thresholdReached?900:getIdleFlushMs();
+  syncTimer=window.setTimeout(()=>{syncTimer=null;void syncNow();},delay);
+}
+function forceSync() {
+  scheduleSync({detail:{modifiedFields:0,allProfiles:true,force:true}});
 }
 export async function initializeFinanceD1Sync(bootstrapToken=null) {
   const host=globalThis.location?.hostname||"";
