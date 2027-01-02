@@ -1,7 +1,7 @@
 import { GROUPS, getModule } from "./catalog.js";
 import { money, escapeHTML as e, todayISO, totalBalance, accountBalances, monthActivity, forecastRows, categorySpend, monthLabel } from "./core.js";
 import { renderProfileManager, renderHouseholdPage, renderGroceriesPage, renderCurrencyIntelligence } from "./advanced-views.js";
-import { CURRENCY_PROFILES } from "./profiles.js";
+import { CURRENCY_PROFILES } from "./profiles.js?v=finance-profiles-v2";
 
 let displayCurrency = "BRL";
 const cash = cents => money(cents,displayCurrency);
