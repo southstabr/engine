@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   // The shared runtime probes the production Core health endpoint on startup.
   // Keep Finance UI tests deterministic and isolated from production availability.
-  await page.route("https://southstabr-obsidian.southstabr-api.workers.dev/health", route =>
+  await page.route("https://southstabr-core-ingress.southstabr-api.workers.dev/health", route =>
     route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify({ ok: true, coreReady: true }) })
   );
   await page.route("**/admin/auth/me**", route => {
@@ -100,7 +100,7 @@ test("startup interface waits 1.5 seconds after the star has fully exited", asyn
 });
 
 test("an availability warning respects the 1.5-second post-star cooldown", async ({ page }) => {
-  const healthUrl = "https://southstabr-obsidian.southstabr-api.workers.dev/health";
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.unroute(healthUrl);
   await page.route(healthUrl, route => route.fulfill({
     status: 503,
@@ -153,7 +153,7 @@ test("an availability warning respects the 1.5-second post-star cooldown", async
 });
 
 test("a single successful recovery response cannot remove the availability gate", async ({ page }) => {
-  const healthUrl = "https://southstabr-obsidian.southstabr-api.workers.dev/health";
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.unroute(healthUrl);
   let healthy = false;
   await page.route(healthUrl, route => route.fulfill({
@@ -364,7 +364,7 @@ test("all application consumers share one Core API and availability controller i
 });
 
 test("repeated identical outage signals do not restart the seven-second recovery confirmation", async ({ page }) => {
-  const healthUrl = "https://southstabr-obsidian.southstabr-api.workers.dev/health";
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.route(healthUrl, route => route.fulfill({
     status: 200,
     contentType: "application/json; charset=utf-8",
@@ -381,7 +381,7 @@ test("repeated identical outage signals do not restart the seven-second recovery
 });
 
 test("fresh outage evidence cancels a pending recovery confirmation without hiding the gate", async ({ page }) => {
-  const healthUrl = "https://southstabr-obsidian.southstabr-api.workers.dev/health";
+  const healthUrl = "https://southstabr-core-ingress.southstabr-api.workers.dev/health";
   await page.unroute(healthUrl);
   let healthy = false;
   let healthyResponses = 0;
