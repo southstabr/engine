@@ -412,3 +412,31 @@ test("Finance exposes D1 capacity state and a verified save-and-exit control", a
   await expect(page.locator('[data-action="save-exit"]')).toBeVisible();
   await expect(page.locator('[data-action="save-exit"]')).toBeEnabled();
 });
+
+test("Finance distinguishes preventive admission pressure from database unavailability", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("finance:sync-state", {
+    detail: {
+      capacity: {
+        state: "pressure", loadScore: 92, newSessionsAllowed: false,
+        readsAllowed: true, writesAllowed: true, reason: "RESOURCE_CAPACITY_PRESSURE"
+      },
+      newSessionsPaused: true, writesPaused: false
+    }
+  })));
+  await expect(page.locator("#finance-capacity-label")).toHaveText("Finance D1 · New sessions paused");
+  await expect(page.locator("#finance-capacity-detail")).toContainText("Preventive admission limit");
+  await expect(page.locator("#finance-capacity-meter")).toHaveJSProperty("value", 92);
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("finance:sync-state", {
+    detail: {
+      capacity: {
+        state: "critical", loadScore: 100, newSessionsAllowed: false,
+        readsAllowed: false, writesAllowed: false, reason: "RESOURCE_DATABASE_UNAVAILABLE"
+      },
+      newSessionsPaused: true, writesPaused: true
+    }
+  })));
+  await expect(page.locator("#finance-capacity-label")).toHaveText("Finance D1 · Database unavailable");
+  await expect(page.locator("#finance-capacity-detail")).toContainText("database is unavailable");
+});
