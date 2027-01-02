@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { resolveFinanceE2EFile } from "../scripts/serve-e2e.mjs";
 
 test("Finance E2E serves application files from Finance and shared assets from the public-site root", async () => {
@@ -39,8 +39,8 @@ test("Finance E2E static file resolver rejects paths outside either permitted ro
   const sharedSiteRoot = resolve("shared-site");
   const financePath = resolveFinanceE2EFile("/../../etc/passwd", { financeRoot, sharedSiteRoot });
   const sharedPath = resolveFinanceE2EFile("/assets/../../etc/passwd", { financeRoot, sharedSiteRoot });
-  assert.ok(financePath?.startsWith(financeRoot + process.platform === "win32" ? "\\\\" : "/"));
-  assert.ok(sharedPath?.startsWith(financeRoot + process.platform === "win32" ? "\\\\" : "/"));
+  assert.ok(financePath?.startsWith(financeRoot + sep));
+  assert.ok(sharedPath?.startsWith(financeRoot + sep));
   assert.notEqual(financePath, "/etc/passwd");
   assert.notEqual(sharedPath, "/etc/passwd");
 });
