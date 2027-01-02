@@ -64,11 +64,24 @@ function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
   const newSessionsPaused=state?.newSessionsPaused===true||capacity.newSessionsAllowed===false;
   const resourceState=writesPaused?"critical":String(capacity.state||"unknown").toLowerCase();
   banner.dataset.state=resourceState;
-  if(label)label.textContent=writesPaused?"Finance D1 · Writes paused":newSessionsPaused?"Finance D1 · Capacity pressure":resourceState==="unknown"?"Finance D1 · Checking capacity":"Finance D1 · "+resourceState;
+  if(label)label.textContent=writesPaused
+    ?(capacity.reason==="RESOURCE_DATABASE_UNAVAILABLE"?"Finance D1 · Database unavailable":"Finance D1 · Critical capacity")
+    :resourceState==="unknown"&&newSessionsPaused
+      ?"Finance D1 · Awaiting capacity evidence"
+      :newSessionsPaused
+        ?"Finance D1 · New sessions paused"
+        :"Finance D1 · "+resourceState;
   if(detail){
-    if(writesPaused)detail.textContent="OBSIDIAN has temporarily paused writes. Existing changes will not be reported as saved.";
-    else if(newSessionsPaused)detail.textContent="New sessions are paused; current sessions can finish. Autosave batches 15 changed fields.";
-    else if(score!==null)detail.textContent="Observed load "+Math.round(score)+"%. Autosave batches 5 changed fields.";
+    if(writesPaused&&capacity.reason==="RESOURCE_DATABASE_UNAVAILABLE")
+      detail.textContent="The Finance database is unavailable. Writes are blocked; no successful save is being claimed.";
+    else if(writesPaused)
+      detail.textContent="OBSIDIAN has paused writes at a critical capacity state.";
+    else if(resourceState==="unknown"&&newSessionsPaused)
+      detail.textContent="OBSIDIAN is withholding new sessions until fresh telemetry confirms capacity. Current sessions can continue.";
+    else if(newSessionsPaused)
+      detail.textContent="Preventive admission limit active. Current sessions can finish; autosave batches 15 changed fields.";
+    else if(score!==null)
+      detail.textContent="Observed load "+Math.round(score)+"%. Autosave batches 5 changed fields.";
     else detail.textContent="Capacity sample unavailable. Server-side admission controls remain authoritative.";
   }
   if(meter){meter.value=score===null?0:score;meter.hidden=score===null;}
