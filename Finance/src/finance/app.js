@@ -9,6 +9,7 @@ import { refreshExchangeRates, readCachedExchangeSnapshot, loadPriceLevelIndices
 import { shoppingListTotals } from "./groceries.js";
 import { renderApp, renderFormModal } from "./views.js";
 import { initialiseReadabilityControls } from "../app/accessibility/readability.js";
+import { flushFinanceD1Sync } from "../cloud/finance-d1-sync.js";
 
 const root=document.getElementById("app");
 let route="home";
@@ -43,18 +44,60 @@ function notify(message,kind="success"){
 function escapeText(value){
   return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
+function updateFinanceCapacityBanner(state=window.__FINANCE_STORAGE_STATE__){
+  const banner=document.getElementById("finance-capacity-banner");
+  if(!banner)return;
+  const label=document.getElementById("finance-capacity-label");
+  const detail=document.getElementById("finance-capacity-detail");
+  const meter=document.getElementById("finance-capacity-meter");
+  const capacity=state?.capacity||{};
+  const score=Number.isFinite(Number(capacity.loadScore))?Number(capacity.loadScore):null;
+  const writesPaused=state?.writesPaused===true||capacity.writesAllowed===false;
+  const newSessionsPaused=state?.newSessionsPaused===true||capacity.newSessionsAllowed===false;
+  const resourceState=writesPaused?"critical":String(capacity.state||"unknown").toLowerCase();
+  banner.dataset.state=resourceState;
+  if(label)label.textContent=writesPaused?"Finance D1 · Writes paused":newSessionsPaused?"Finance D1 · Capacity pressure":resourceState==="unknown"?"Finance D1 · Checking capacity":"Finance D1 · "+resourceState;
+  if(detail){
+    if(writesPaused)detail.textContent="OBSIDIAN has temporarily paused writes. Existing changes will not be reported as saved.";
+    else if(newSessionsPaused)detail.textContent="New sessions are paused; current sessions can finish. Autosave batches 15 changed fields.";
+    else if(score!==null)detail.textContent="Observed load "+Math.round(score)+"%. Autosave batches 5 changed fields.";
+    else detail.textContent="Capacity sample unavailable. Server-side admission controls remain authoritative.";
+  }
+  if(meter){meter.value=score===null?0:score;meter.hidden=score===null;}
+}
+async function saveAndExit(button){
+  if(!button||button.disabled)return;
+  button.disabled=true;
+  const original=button.textContent;
+  button.textContent="Saving…";
+  const result=await flushFinanceD1Sync();
+  if(result.ok){
+    const destination=window.location.hostname==="localhost"||window.location.hostname==="127.0.0.1"?"/":"/dashboard/";
+    window.location.assign(new URL(destination,window.location.origin).toString());
+    return;
+  }
+  button.disabled=false;
+  button.textContent=original;
+  notify(result.error||"Finance could not confirm the save. Your current page remains open.","error");
+}
+
 function render(){
   if(bootError){
     root.innerHTML='<main class="recovery-screen"><p class="eyebrow">Finance / DATA PROTECTION</p><h1>Your saved data needs attention.</h1><p>'+escapeText(bootError)+'</p><p>The original data has not been deleted or overwritten. Restore access to the original profile storage before continuing.</p></main>';
     return;
   }
   root.innerHTML=renderApp(state,route,profile,profileIndex,exchangeSnapshot,priceLevels);
+  updateFinanceCapacityBanner();
   initialiseReadabilityControls(document);
   hydrateClientQuickEntry();
   updateSimulator();
   updateFxConverter();
 }
 function commit(mutator,message){
+  if(window.__FINANCE_STORAGE_STATE__?.writesPaused===true){
+    notify("OBSIDIAN has temporarily paused Finance writes. Try again after capacity recovers.","error");
+    return false;
+  }
   const before=JSON.stringify(state);
   try{
     mutator(state);
@@ -490,6 +533,7 @@ function confirmDelete(id){
   closeModal();
 }
 
+window.addEventListener("finance:sync-state",event=>updateFinanceCapacityBanner(event.detail));
 document.addEventListener("click",event=>{
   const target=event.target.closest("button,[data-module],[data-nav],[data-open-form],[data-edit],[data-delete],[data-action],[data-close-modal],[data-switch-profile]");
   if(!target)return;
@@ -521,6 +565,7 @@ document.addEventListener("click",event=>{
   }
   if(target.dataset.delete){openDeleteConfirmation(target.dataset.delete);return;}
   if(target.dataset.confirmDelete){confirmDelete(target.dataset.confirmDelete);return;}
+  if(target.dataset.action==="save-exit"){void saveAndExit(target);return;}
   if(target.dataset.action==="export"){exportBackup();return;}
   if(target.dataset.action==="new-transfer"){transferModal();return;}
   if(target.dataset.action==="refresh-exchange"){refreshExchange();return;}
