@@ -5,6 +5,11 @@ export function createNotificationService(root = document, options = {}) {
   let exitTimer = null;
 
   return function notify(message, kind = "info") {
+    const estrela = root.defaultView?.SouthstabrEstrela;
+    if (typeof estrela?.notifyMessage === "function") {
+      estrela.notifyMessage(String(message ?? ""),kind === "error" ? "error" : kind === "success" ? "success" : "information",{duration});
+      return;
+    }
     let notice = root.querySelector("#app-notice");
     if (!notice) {
       notice = root.createElement("div");
