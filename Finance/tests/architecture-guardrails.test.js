@@ -119,7 +119,7 @@ test("Finance locks its workspace when renewed ingress authorization is rejected
 
 test("Finance obtains one bounded HUB token for the initial access and D1 session", async () => {
   const gate = await readFile(path.join(sourceRoot, "hub-access.js"), "utf8");
-  const page = await readFile(path.join(sourceRoot, "../index.html"), "utf8");
+  const bootstrap = await readFile(path.join(sourceRoot, "finance/bootstrap.js"), "utf8");
   const sync = await readFile(path.join(sourceRoot, "cloud/finance-d1-sync.js"), "utf8");
   assert.match(gate, /window\.SouthstabrCoreAPI\?\.request/);
   assert.match(gate, /request\("\/finance\/token"/);
@@ -129,7 +129,7 @@ test("Finance obtains one bounded HUB token for the initial access and D1 sessio
   assert.match(gate, /const delays=\[0,500,1500\]/);
   assert.doesNotMatch(gate, /for\(;;\)/);
   assert.match(gate, /return decision/);
-  assert.match(page, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
+  assert.match(bootstrap, /initializeFinanceD1Sync\(membership === true \? null : membership\)/);
   assert.match(sync, /export async function initializeFinanceD1Sync\(bootstrapToken=null\)/);
   assert.match(sync, /activeToken=bootstrapToken\.token/);
   assert.match(sync, /await getHubToken\(true\)/);
